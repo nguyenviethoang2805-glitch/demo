@@ -1,0 +1,202 @@
+<!doctype html>
+<html lang="vi">
+  <head>
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="theme-color" content="#f8f8f4" />
+    <meta
+      name="description"
+      content="UniGo giúp sinh viên tìm địa điểm ăn uống, cà phê và vui chơi gần trường với dự toán chi phí rõ ràng."
+    />
+    <title>UniGo — Đi đâu quanh trường?</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700;800&family=Manrope:wght@400;500;600;700;800&display=swap"
+      rel="stylesheet"
+    />
+    <link rel="stylesheet" href="styles.css" />
+  </head>
+  <body>
+    <header class="site-header">
+      <a class="brand" href="#" aria-label="UniGo trang chủ">
+        <span class="brand-mark" aria-hidden="true">
+          <svg viewBox="0 0 36 36" fill="none">
+            <path d="M18 3.5c-6.35 0-11.5 5.15-11.5 11.5C6.5 23.6 18 32.5 18 32.5S29.5 23.6 29.5 15C29.5 8.65 24.35 3.5 18 3.5Z" fill="currentColor"/>
+            <circle cx="18" cy="15" r="5.1" fill="#fff"/>
+            <path d="m16 15 1.35 1.35L20.5 13" stroke="#1D5638" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+          </svg>
+        </span>
+        <span class="brand-name">uni<span>go</span><small>đi gần, vui hơn</small></span>
+      </a>
+
+      <label class="search-box">
+        <svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><circle cx="10.8" cy="10.8" r="6.8" stroke="currentColor" stroke-width="1.8"/><path d="m16 16 4.2 4.2" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
+        <input id="search-input" type="search" placeholder="Tên quán, món ăn, khu vực..." autocomplete="off" />
+        <kbd>⌘ K</kbd>
+      </label>
+
+      <label class="campus-select">
+        <span class="campus-pin" aria-hidden="true">⌖</span>
+        <span class="campus-copy"><small>Khám phá quanh</small>
+          <select id="campus-select" aria-label="Chọn trường đại học">
+            <option value="1" data-campus-key="utt">ĐH Giao thông Vận tải (UTT)</option>
+            <option value="2" data-campus-key="bach-khoa">ĐH Bách khoa Hà Nội</option>
+            <option value="3" data-campus-key="neu">ĐH Kinh tế Quốc dân</option>
+            <option value="4" data-campus-key="thuong-mai">ĐH Thương mại</option>
+          </select>
+        </span>
+        <span class="chevron" aria-hidden="true">⌄</span>
+      </label>
+
+      <button class="header-budget" id="budget-focus" type="button">
+        <span aria-hidden="true">▤</span><span>Dự toán của bạn</span><b id="header-count">0</b>
+      </button>
+      <button class="account-button" id="account-button" type="button">Đăng nhập</button>
+      <button class="mobile-search" id="mobile-search" aria-label="Tìm kiếm" type="button">
+        <svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><circle cx="10.8" cy="10.8" r="6.8" stroke="currentColor" stroke-width="1.8"/><path d="m16 16 4.2 4.2" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
+      </button>
+    </header>
+
+    <main>
+      <section class="intro">
+        <div>
+          <div class="eyebrow"><span class="live-dot"></span> GỢI Ý QUANH TRƯỜNG <span class="eyebrow-divider">/</span> CẦU GIẤY, HÀ NỘI</div>
+          <h1>Đi đâu <span>quanh trường?</span></h1>
+          <p>Chỗ hay, giá xinh — lên kèo vui mà không lo quá ví.</p>
+        </div>
+        <div class="weather-chip"><span aria-hidden="true">☀</span><span><b>26°</b> Hà Nội hôm nay</span></div>
+      </section>
+
+      <nav class="category-nav" aria-label="Danh mục địa điểm">
+        <div class="category-list" id="category-list">
+          <button class="category-tab active" data-category="Tất cả"><span>✦</span>Tất cả</button>
+          <button class="category-tab" data-category="Ăn uống" aria-haspopup="true" aria-expanded="false"><span>♨</span>Ăn uống<span class="tab-chevron">⌄</span></button>
+          <button class="category-tab" data-category="Cà phê" aria-haspopup="true" aria-expanded="false"><span>☕</span>Cà phê<span class="tab-chevron">⌄</span></button>
+          <button class="category-tab" data-category="Ăn vặt"><span>♧</span>Ăn vặt</button>
+          <button class="category-tab" data-category="Vui chơi"><span>◉</span>Vui chơi</button>
+          <button class="category-tab" data-category="Giải trí"><span>♫</span>Giải trí</button>
+        </div>
+        <span class="nav-note"><span class="live-dot"></span> Đang cập nhật quanh UTT</span>
+        <div class="category-popover" id="category-popover" hidden>
+          <div class="popover-heading">
+            <div><span class="popover-kicker">KHÁM PHÁ THEO MÓN</span><h3 id="popover-title"></h3></div>
+            <button class="popover-close" type="button" aria-label="Đóng danh mục">×</button>
+          </div>
+          <div class="subcategory-list" id="subcategory-list"></div>
+        </div>
+      </nav>
+
+      <section class="filters" aria-label="Bộ lọc địa điểm">
+        <div class="filter-group">
+          <span class="filter-label">Khoảng cách</span>
+          <div class="pill-options" data-filter="distance">
+            <button class="filter-pill selected" data-value="all">Tất cả</button>
+            <button class="filter-pill" data-value="1">≤ 1 km</button>
+            <button class="filter-pill" data-value="3">≤ 3 km</button>
+            <button class="filter-pill" data-value="5">≤ 5 km</button>
+          </div>
+        </div>
+        <span class="filter-divider"></span>
+        <div class="filter-group">
+          <span class="filter-label">Ngân sách</span>
+          <div class="pill-options" data-filter="budget">
+            <button class="filter-pill" data-value="under35">&lt; 35k</button>
+            <button class="filter-pill" data-value="35to70">35–70k</button>
+            <button class="filter-pill" data-value="70to150">70–150k</button>
+            <button class="filter-pill" data-value="over150">&gt; 150k</button>
+          </div>
+        </div>
+        <div class="sort-control">
+          <span class="filter-label">Sắp xếp</span>
+          <select id="sort-select" aria-label="Sắp xếp địa điểm">
+            <option value="near">Gần trường nhất</option>
+            <option value="cheap">Giá rẻ trước</option>
+            <option value="rating">Đánh giá cao</option>
+            <option value="open">Đang mở cửa</option>
+          </select>
+        </div>
+      </section>
+
+      <div class="content-layout">
+        <section class="results-section">
+          <div class="results-heading">
+            <div>
+              <h2>Điểm đến quanh bạn <span class="result-count" id="result-count">0 địa điểm</span></h2>
+              <p>Được sinh viên UTT yêu thích tuần này <span aria-hidden="true">↗</span></p>
+            </div>
+            <button class="map-link" id="map-link" type="button"><span aria-hidden="true">⌖</span> Xem bản đồ</button>
+          </div>
+          <div class="places-grid" id="places-grid" aria-live="polite" aria-busy="false"></div>
+          <div class="empty-state" id="empty-state" hidden>
+            <span>⌕</span><h3>Chưa tìm thấy địa điểm phù hợp</h3><p>Thử đổi từ khóa hoặc nới rộng bộ lọc nhé.</p>
+            <button id="reset-filters" type="button">Xóa bộ lọc</button>
+          </div>
+          <button class="load-more" id="load-more" type="button">Khám phá thêm địa điểm <span>↓</span></button>
+        </section>
+
+        <aside class="planner" id="planner">
+          <div class="planner-top">
+            <div><div class="planner-kicker"><span>✳</span> LÊN KÈO CÓ KẾ HOẠCH</div><h2>Dự toán buổi đi <span class="selected-count" id="selected-count">0 quán</span></h2></div>
+            <button class="icon-button" id="clear-plan" type="button" aria-label="Xóa dự toán" title="Xóa dự toán">↺</button>
+          </div>
+          <div class="planner-caption">Tính nhanh để vui tới bến, về vẫn còn tiền.</div>
+          <div class="trip-people">
+            <div><span class="people-icon">♙</span><span><b>Số người</b><small>Chia bill cho công bằng</small></span></div>
+            <div class="stepper"><button id="people-minus" type="button" aria-label="Giảm số người">−</button><b id="people-count">2</b><button id="people-plus" type="button" aria-label="Tăng số người">+</button></div>
+          </div>
+          <div class="planned-list" id="planned-list"></div>
+          <button class="add-place-hint" id="browse-places" type="button"><span>＋</span> Thêm địa điểm vào kèo</button>
+          <div class="cost-breakdown">
+            <div class="cost-line"><span>Ăn uống <small id="meal-note">Chưa chọn địa điểm</small></span><b id="meal-cost">0đ</b></div>
+            <div class="cost-line"><span>Di chuyển <small>Ước tính khứ hồi</small></span><b id="travel-cost">0đ</b></div>
+            <div class="total-line"><span>Tổng dự kiến</span><b id="total-cost">0đ</b></div>
+            <div class="per-person" id="per-person">0đ <span>/ người</span></div>
+          </div>
+          <div class="budget-target">
+            <div class="budget-title"><span>Ngân sách / người</span><b id="budget-value">150.000đ</b></div>
+            <input id="budget-slider" type="range" min="50000" max="500000" step="10000" value="150000" aria-label="Ngân sách mỗi người" />
+            <div class="budget-foot"><span>50k</span><span>500k</span></div>
+            <div class="budget-meter" role="progressbar" aria-label="Mức sử dụng ngân sách mỗi người" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><span id="budget-meter-fill"></span></div>
+            <div class="budget-status"><span class="status-dot"></span><span id="budget-status-text">Thêm địa điểm để bắt đầu tính nhé!</span></div>
+          </div>
+          <div class="planner-tip"><span>✦</span><span><b>Mẹo nhỏ:</b> Đi nhóm 3–4 người thường tiết kiệm hơn 20% đó!</span></div>
+          <div class="combo-tool">
+            <button class="combo-button" id="suggest-combo" type="button">✦ Gợi ý combo vừa ví</button>
+            <div class="combo-results" id="combo-results" hidden></div>
+          </div>
+        </aside>
+      </div>
+    </main>
+
+    <footer class="site-footer"><a class="footer-brand" href="#">unigo<span>.</span></a><span>Đi gần, vui hơn. Dành cho hội sinh viên ✦</span><span>Made for student life <span class="footer-heart">♥</span></span></footer>
+
+    <div class="modal-backdrop" id="modal-backdrop" hidden>
+      <section class="place-modal" role="dialog" aria-modal="true" aria-labelledby="modal-title">
+        <button class="modal-close" id="modal-close" type="button" aria-label="Đóng">×</button>
+        <div id="modal-content"></div>
+      </section>
+    </div>
+    <div class="modal-backdrop auth-backdrop" id="auth-backdrop" hidden>
+      <section class="auth-modal" role="dialog" aria-modal="true" aria-labelledby="auth-title">
+        <button class="modal-close auth-close" id="auth-close" type="button" aria-label="Đóng">×</button>
+        <span class="auth-kicker">TÀI KHOẢN UNIGO</span>
+        <h2 id="auth-title">Chào mừng bạn trở lại</h2>
+        <p id="auth-description">Đăng nhập để đồng bộ quán yêu thích và kèo đi chơi.</p>
+        <form id="auth-form">
+          <label>Tên hiển thị<input name="displayName" autocomplete="name" maxlength="80" /></label>
+          <label>Email<input name="email" type="email" autocomplete="email" required maxlength="254" /></label>
+          <label>Mật khẩu<input name="password" type="password" autocomplete="current-password" required minlength="8" maxlength="72" /></label>
+          <button class="auth-submit" id="auth-submit" type="submit">Đăng nhập</button>
+        </form>
+        <button class="auth-mode-toggle" id="auth-mode-toggle" type="button">Chưa có tài khoản? Đăng ký</button>
+        <button class="auth-logout" id="auth-logout" type="button" hidden>Đăng xuất</button>
+      </section>
+    </div>
+    <div class="toast" id="toast" role="status" aria-live="polite"></div>
+    <script src="apiClient.js"></script>
+    <script src="app.js"></script>
+  </body>
+</html>
