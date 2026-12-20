@@ -350,6 +350,25 @@ h1 span { color: var(--green); }
 .results-heading h2, .planner h2 { margin: 0; font: 800 1.2rem/1.3 var(--font-display); letter-spacing: -0.02em; }
 .result-count { display: inline-flex; align-items: center; justify-content: center; vertical-align: 2px; margin-left: 6px; padding: 2px 8px; border-radius: 999px; background: var(--surface-tonal); color: var(--green); font: 700 0.75rem var(--font-body); font-variant-numeric: tabular-nums; }
 .results-heading p { margin: 4px 0 0; color: var(--muted); font-size: 0.82rem; }
+.results-heading-actions { display: flex; align-items: center; gap: 8px; flex: none; }
+.google-places-trigger {
+  height: 38px;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 0 13px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: var(--surface);
+  color: var(--ink);
+  font-size: 0.78rem;
+  font-weight: 700;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: border-color .16s ease, background .16s ease, color .16s ease;
+}
+.google-places-trigger .ui-icon { width: 15px; height: 15px; color: var(--green); }
+.google-places-trigger:hover { border-color: var(--green); background: var(--surface-tonal); color: var(--green); }
 .map-link {
   width: 38px;
   height: 38px;
@@ -691,6 +710,191 @@ h1 span { color: var(--green); }
 .settings-reset { width: 100%; padding: 9px; border: 1px solid var(--line); border-radius: 999px; background: transparent; color: var(--muted); font-size: 0.8rem; font-weight: 700; cursor: pointer; }
 .settings-reset:hover { border-color: var(--line-strong); color: var(--ink); }
 
+/* Dedicated Google Maps Nearby Search Modal (no Leaflet map) */
+.google-places-modal {
+  position: relative;
+  width: min(640px, 100%);
+  max-height: 90vh;
+  overflow: auto;
+  padding: 24px;
+  border: 1px solid var(--line);
+  border-radius: 20px;
+  background: var(--surface);
+  color: var(--ink);
+  box-shadow: 0 24px 80px rgba(0, 0, 0, .3);
+}
+.google-places-header { margin-bottom: 16px; padding-right: 32px; }
+.google-brand-row { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-bottom: 8px; }
+.google-maps-wordmark {
+  display: inline-flex;
+  align-items: baseline;
+  font-family: "Inter", "DM Sans", sans-serif;
+  font-size: 1rem;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+}
+.gm-g1 { color: #4285f4; }
+.gm-o1 { color: #ea4335; }
+.gm-o2 { color: #fbbc05; }
+.gm-g2 { color: #4285f4; }
+.gm-l { color: #34a853; }
+.gm-e { color: #ea4335; }
+.gm-maps { margin-left: 4px; color: var(--ink-secondary); font-weight: 600; }
+.google-source-pill {
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: var(--surface-subtle);
+  border: 1px solid var(--line);
+  color: var(--muted);
+  font-size: 0.72rem;
+  font-weight: 700;
+}
+.google-places-header h2 { margin: 0 0 4px; font: 800 1.3rem var(--font-display); }
+.google-places-campus-note { margin: 0; color: var(--muted); font-size: 0.82rem; }
+.google-auth-gate {
+  padding: 14px;
+  border-radius: 14px;
+  border: 1px solid var(--warn-border);
+  background: var(--warn-bg);
+  color: var(--warn-fg);
+  display: grid;
+  gap: 10px;
+  margin-bottom: 14px;
+  font-size: 0.84rem;
+}
+.google-auth-gate[hidden] { display: none; }
+.google-auth-gate p { margin: 0; }
+.google-places-controls {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+  padding: 14px;
+  border-radius: 14px;
+  border: 1px solid var(--line);
+  background: var(--surface-subtle);
+  margin-bottom: 14px;
+}
+.google-places-controls[hidden] { display: none; }
+.google-control-field { display: grid; gap: 5px; color: var(--ink-secondary); font-size: 0.76rem; font-weight: 700; }
+.google-control-field select {
+  height: 38px;
+  padding: 0 10px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--surface);
+  color: var(--ink);
+  font-size: 0.84rem;
+  font-weight: 600;
+}
+.google-open-filter {
+  grid-column: 1 / -1;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--ink-secondary);
+  font-size: 0.82rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+.google-open-filter input { width: 16px; height: 16px; accent-color: var(--green); }
+.google-action-buttons { grid-column: 1 / -1; display: flex; gap: 8px; flex-wrap: wrap; }
+.google-search-submit {
+  flex: 1 1 200px;
+  min-height: 40px;
+  padding: 9px 16px;
+  border: 0;
+  border-radius: 999px;
+  background: var(--green);
+  color: var(--green-on);
+  font-size: 0.84rem;
+  font-weight: 800;
+  cursor: pointer;
+}
+.google-search-submit:disabled { opacity: .65; cursor: wait; }
+.google-refresh-button {
+  min-height: 40px;
+  padding: 9px 14px;
+  border: 1px solid var(--line-strong);
+  border-radius: 999px;
+  background: var(--surface);
+  color: var(--ink);
+  font-size: 0.82rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+.google-refresh-button[hidden] { display: none; }
+.google-places-freshness {
+  margin-bottom: 10px;
+  color: var(--muted);
+  font-size: 0.78rem;
+  font-weight: 600;
+}
+.google-places-freshness[hidden] { display: none; }
+.google-places-status {
+  margin-bottom: 12px;
+  padding: 11px 13px;
+  border-radius: 12px;
+  border: 1px solid var(--line);
+  background: var(--surface-subtle);
+  color: var(--ink-secondary);
+  font-size: 0.82rem;
+  line-height: 1.45;
+}
+.google-places-status[hidden] { display: none; }
+.google-places-status.is-error { border-color: var(--err-border); background: var(--err-bg); color: var(--err-fg); }
+.google-places-list { display: grid; gap: 10px; }
+.google-place-card {
+  padding: 13px 14px;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: var(--surface);
+  display: grid;
+  gap: 6px;
+}
+.google-place-top { display: flex; align-items: flex-start; justify-content: space-between; gap: 10px; }
+.google-place-top h3 { margin: 0; font-size: 0.96rem; font-weight: 700; color: var(--ink); }
+.google-place-open {
+  flex: none;
+  padding: 3px 8px;
+  border-radius: 999px;
+  font-size: 0.72rem;
+  font-weight: 700;
+  background: var(--surface-subtle);
+  color: var(--muted);
+}
+.google-place-open.is-open { background: var(--surface-tonal); color: var(--green); }
+.google-place-open.is-closed { background: var(--err-bg); color: var(--err-fg); }
+.google-place-address { margin: 0; color: var(--ink-secondary); font-size: 0.82rem; line-height: 1.4; }
+.google-place-meta { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; color: var(--muted); font-size: 0.78rem; font-variant-numeric: tabular-nums; }
+.google-maps-cta {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 6px 12px;
+  border: 1px solid var(--line-strong);
+  border-radius: 999px;
+  background: var(--surface-subtle);
+  color: var(--green);
+  text-decoration: none;
+  font-size: 0.78rem;
+  font-weight: 700;
+}
+.google-maps-cta:hover { border-color: var(--green); background: var(--surface-tonal); }
+.google-attributions { font-size: 0.72rem; color: var(--muted); }
+.google-attributions a { color: var(--green); }
+.google-places-footer {
+  margin-top: 16px;
+  padding-top: 12px;
+  border-top: 1px solid var(--line);
+  display: grid;
+  gap: 6px;
+  color: var(--muted);
+  font-size: 0.72rem;
+  line-height: 1.45;
+}
+.google-legal-links a { color: var(--green); text-decoration: none; }
+.google-legal-links a:hover { text-decoration: underline; }
+
 /* Place Detail Modal */
 .modal-photo { position: relative; aspect-ratio: 16 / 9; background: var(--surface-subtle); overflow: hidden; }
 .modal-photo img { width: 100%; height: 100%; object-fit: cover; display: block; }
@@ -773,6 +977,9 @@ h1 span { color: var(--green); }
   .modal-backdrop { padding: 10px; }
   .modal-body { padding: 14px; }
   .modal-facts { grid-template-columns: 1fr; }
+  .google-places-modal { padding: 16px; }
+  .google-places-controls { grid-template-columns: 1fr; }
+  .google-places-trigger span { display: none; }
 }
 
 :root[data-reduce-motion="true"] *,

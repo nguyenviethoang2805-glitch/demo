@@ -370,6 +370,70 @@ test("non-JSON 404 and empty 200 responses return actionable Vietnamese errors i
   );
 });
 
+test("searchGoogleNearby keeps UniGo user signed in on 503 Google auth failure, logs out only on 401, and never writes to localStorage", async () => {
+  const { store, storage } = createMockStorage();
+  const originalStorage = globalThis.localStorage;
+  globalThis.localStorage = storage;
+
+  try {
+    let calls = 0;
+    const client = new UniGoApiClient({
+      baseUrl: "/api",
+      fetchImpl: async (url, init) => {
+        calls += 1;
+        assert.equal(url, "/api/google-places/nearby");
+        assert.equal(init.method, "POST");
+        assert.equal(init.credentials, "include");
+        if (calls === 1) {
+          return new Response(
+            JSON.stringify({ error: "Google auth rejected", code: "GOOGLE_PLACES_AUTH_FAILED" }),
+            { status: 503, headers: { "content-type": "application/json" } },
+          );
+        }
+        if (calls === 2) {
+          return new Response(
+            JSON.stringify({
+              source: "google_places",
+              fetchedAt: "2026-12-20T07:00:00.000Z",
+              data: [{ googlePlaceId: "gp-1", name: "Quán A", businessStatus: "OPERATIONAL", openNow: true }],
+            }),
+            { status: 200, headers: { "content-type": "application/json" } },
+          );
+        }
+        return new Response(JSON.stringify({ error: "Authentication is required." }), {
+          status: 401,
+          headers: { "content-type": "application/json" },
+        });
+      },
+    });
+
+    client.setUser({ id: "10", displayName: "Sinh viên" });
+
+    // 503 Google auth failure must NOT log out the UniGo user
+    await assert.rejects(
+      client.searchGoogleNearby({ campusSlug: "utt-demo", category: "food", radiusM: 1500 }),
+      (err) => err.status === 503 && err.code === "GOOGLE_PLACES_AUTH_FAILED",
+    );
+    assert.equal(client.isAuthenticated, true);
+
+    // 200 success returns data without writing to localStorage or approved places cache
+    const okResult = await client.searchGoogleNearby({ campusSlug: "utt-demo", category: "food", radiusM: 1500 });
+    assert.equal(okResult.source, "google_places");
+    assert.equal(okResult.data.length, 1);
+    assert.equal(store.size, 0);
+
+    // 401 UniGo session error clears user
+    await assert.rejects(
+      client.searchGoogleNearby({ campusSlug: "utt-demo", category: "food", radiusM: 1500 }),
+      (err) => err.status === 401 && err.code === "UNIGO_AUTH_REQUIRED",
+    );
+    assert.equal(client.isAuthenticated, false);
+  } finally {
+    if (originalStorage === undefined) delete globalThis.localStorage;
+    else globalThis.localStorage = originalStorage;
+  }
+});
+
 test("authenticated client sends login and combo requests with cookies and preserves guest isolation", async () => {
   const calls = [];
   const { store, storage } = createMockStorage();

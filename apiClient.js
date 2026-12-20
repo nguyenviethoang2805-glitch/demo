@@ -467,6 +467,112 @@
       }
     }
 
+    async searchGoogleNearby({ campusSlug, category, radiusM } = {}, { signal, timeoutMs = 12_000 } = {}) {
+      if (!this.fetchImpl) throw new Error("Trình duyệt không hỗ trợ kết nối mạng (Fetch API).");
+
+      const payload = { campusSlug, category };
+      if (radiusM !== undefined) payload.radiusM = radiusM;
+
+      const controller = new AbortController();
+      let timedOut = false;
+      const timer = setTimeout(() => {
+        timedOut = true;
+        controller.abort();
+      }, timeoutMs);
+      const onCallerAbort = () => controller.abort();
+      if (signal) {
+        if (signal.aborted) {
+          clearTimeout(timer);
+          const abortError = new Error("Yêu cầu tìm kiếm Google Maps đã bị hủy.");
+          abortError.name = "AbortError";
+          throw abortError;
+        }
+        signal.addEventListener("abort", onCallerAbort, { once: true });
+      }
+
+      let response;
+      try {
+        response = await this.fetchImpl(`${this.baseUrl}/google-places/nearby`, {
+          method: "POST",
+          credentials: "include",
+          headers: {
+            Accept: "application/json",
+            "Content-Type": "application/json",
+          },
+          body: JSON.stringify(payload),
+          signal: controller.signal,
+        });
+      } catch (error) {
+        if (error?.name === "AbortError" && !timedOut) {
+          throw error;
+        }
+        const netError = new Error(
+          timedOut
+            ? "Yêu cầu tìm kiếm Google Maps quá thời gian chờ. Vui lòng thử lại."
+            : "Không thể kết nối tới máy chủ UniGo để tìm trên Google Maps.",
+          { cause: error },
+        );
+        netError.name = timedOut ? "GooglePlacesTimeoutError" : "ApiConnectionError";
+        netError.status = timedOut ? 504 : 0;
+        netError.code = timedOut ? "GOOGLE_PLACES_CLIENT_TIMEOUT" : "GOOGLE_PLACES_NETWORK_ERROR";
+        throw netError;
+      } finally {
+        clearTimeout(timer);
+        signal?.removeEventListener?.("abort", onCallerAbort);
+      }
+
+      const readJsonSafely = async () => {
+        if (typeof response.text === "function") {
+          const raw = await response.text();
+          if (!raw || !raw.trim()) return { parsed: null, isJson: false };
+          try {
+            return { parsed: JSON.parse(raw), isJson: true };
+          } catch {
+            return { parsed: null, isJson: false };
+          }
+        }
+        try {
+          return { parsed: await response.json(), isJson: true };
+        } catch {
+          return { parsed: null, isJson: false };
+        }
+      };
+
+      const { parsed, isJson } = await readJsonSafely();
+
+      // 401 is strictly a UniGo session authentication error (upstream Google 401/403 is mapped to 503).
+      if (response.status === 401) {
+        if (this.user) this.setUser(null);
+        const authError = new Error(
+          (isJson && typeof parsed?.error === "string" && parsed.error.trim()) ||
+            "Vui lòng đăng nhập tài khoản UniGo để tìm quán trên Google Maps.",
+        );
+        authError.status = 401;
+        authError.code = "UNIGO_AUTH_REQUIRED";
+        authError.sessionExpired = true;
+        throw authError;
+      }
+
+      if (!response.ok) {
+        const message =
+          (isJson && typeof parsed?.error === "string" && parsed.error.trim()) ||
+          `Tìm kiếm Google Maps thất bại (${response.status}).`;
+        const err = new Error(message);
+        err.status = response.status;
+        err.code = (isJson && typeof parsed?.code === "string" && parsed.code) || "GOOGLE_PLACES_ERROR";
+        throw err;
+      }
+
+      if (!isJson || !parsed || parsed.source !== "google_places" || !Array.isArray(parsed.data)) {
+        const invalidError = new Error("Phản hồi Google Maps không đúng định dạng hợp lệ.");
+        invalidError.status = 502;
+        invalidError.code = "GOOGLE_PLACES_INVALID_RESPONSE";
+        throw invalidError;
+      }
+
+      return parsed;
+    }
+
     clearApprovedPlacesCache() {
       this.memoryCache.clear();
       try {

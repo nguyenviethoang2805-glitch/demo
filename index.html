@@ -283,9 +283,15 @@
               <h2>Điểm đến <span class="result-count" id="result-count">0</span></h2>
               <p id="campus-subtitle">Địa điểm được sinh viên Đại học Công nghệ Giao thông Vận tải (UTT) lựa chọn</p>
             </div>
-            <button class="map-link" id="map-link" type="button" aria-label="Xem bản đồ" title="Xem bản đồ">
-              <svg class="ui-icon" aria-hidden="true"><use href="#ico-map" /></svg>
-            </button>
+            <div class="results-heading-actions">
+              <button class="google-places-trigger" id="google-places-open" type="button" title="Tìm quán ăn và cà phê trực tiếp từ Google Maps">
+                <svg class="ui-icon" aria-hidden="true"><use href="#ico-pin" /></svg>
+                <span>Tìm trên Google Maps</span>
+              </button>
+              <button class="map-link" id="map-link" type="button" aria-label="Xem bản đồ" title="Xem bản đồ">
+                <svg class="ui-icon" aria-hidden="true"><use href="#ico-map" /></svg>
+              </button>
+            </div>
           </div>
           <div class="status-banner" id="places-status-banner" role="alert" aria-live="polite" hidden>
             <svg class="ui-icon status-banner-icon" aria-hidden="true"><use href="#ico-alert" /></svg>
@@ -443,6 +449,70 @@
         </div>
 
         <button class="settings-reset" id="settings-reset" type="button">Khôi phục mặc định</button>
+      </section>
+    </div>
+
+    <div class="modal-backdrop google-places-backdrop" id="google-places-backdrop" hidden>
+      <section class="google-places-modal" role="dialog" aria-modal="true" aria-labelledby="google-places-title">
+        <button class="modal-close auth-close" id="google-places-close" type="button" aria-label="Đóng tìm kiếm Google Maps">×</button>
+        <div class="google-places-header">
+          <div class="google-brand-row">
+            <span class="google-maps-wordmark" aria-label="Google Maps">
+              <span class="gm-g1">G</span><span class="gm-o1">o</span><span class="gm-o2">o</span><span class="gm-g2">g</span><span class="gm-l">l</span><span class="gm-e">e</span>
+              <span class="gm-maps">Maps</span>
+            </span>
+            <span class="google-source-pill">Theo Google Maps</span>
+          </div>
+          <h2 id="google-places-title">Tìm quán quanh trường</h2>
+          <p class="google-places-campus-note" id="google-places-campus-note"></p>
+        </div>
+
+        <div class="google-auth-gate" id="google-auth-gate" hidden>
+          <p>Vui lòng đăng nhập tài khoản UniGo để sử dụng tính năng tìm quán trên Google Maps (giới hạn hạn mức demo).</p>
+          <button class="google-search-submit" id="google-open-login" type="button">Đăng nhập UniGo</button>
+        </div>
+
+        <div class="google-places-controls" id="google-places-controls">
+          <label class="google-control-field">
+            <span>Danh mục</span>
+            <select id="google-category-select" aria-label="Chọn danh mục tìm trên Google Maps">
+              <option value="food">Ăn uống (Nhà hàng)</option>
+              <option value="cafe">Cà phê</option>
+              <option value="snack">Ăn vặt (Bánh &amp; kem)</option>
+            </select>
+          </label>
+          <label class="google-control-field">
+            <span>Bán kính</span>
+            <select id="google-radius-select" aria-label="Chọn bán kính tìm kiếm">
+              <option value="500">500 m</option>
+              <option value="1000">1.000 m</option>
+              <option value="1500" selected>1.500 m</option>
+              <option value="2000">2.000 m</option>
+              <option value="3000">3.000 m</option>
+            </select>
+          </label>
+          <label class="google-open-filter">
+            <input type="checkbox" id="google-open-only" />
+            <span>Chỉ hiện đang mở</span>
+          </label>
+          <div class="google-action-buttons">
+            <button class="google-search-submit" id="google-search-button" type="button">Tìm quán trên Google Maps</button>
+            <button class="google-refresh-button" id="google-refresh-button" type="button" hidden>Làm mới</button>
+          </div>
+        </div>
+
+        <div class="google-places-freshness" id="google-places-freshness" hidden></div>
+        <div class="google-places-status" id="google-places-status" role="status" aria-live="polite" hidden></div>
+        <div class="google-places-list" id="google-places-list" aria-live="polite"></div>
+
+        <footer class="google-places-footer">
+          <span>Dữ liệu truy vấn trực tiếp theo Google Maps tại thời điểm tìm, không lưu vào danh sách nội bộ hay dự toán UniGo và không cam kết quán chắc chắn còn hoạt động.</span>
+          <span class="google-legal-links">
+            <a href="https://maps.google.com/help/terms_maps/" target="_blank" rel="noopener noreferrer">Điều khoản Google Maps</a>
+            ·
+            <a href="https://policies.google.com/privacy" target="_blank" rel="noopener noreferrer">Quyền riêng tư Google</a>
+          </span>
+        </footer>
       </section>
     </div>
 

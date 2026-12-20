@@ -13,6 +13,8 @@ import planRoutes from "./routes/planRoutes.js";
 import comboRoutes from "./routes/comboRoutes.js";
 import { adminReviewRouter, placeReviewRouter } from "./routes/reviewRoutes.js";
 import campusRoutes from "./routes/campusRoutes.js";
+import { createGooglePlacesRouter } from "./routes/googlePlacesRoutes.js";
+import { createGooglePlacesService } from "./services/googlePlacesService.js";
 
 const REPO_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
 
@@ -86,7 +88,13 @@ export async function checkReadiness({ queryPool = pool, timeoutMs = 3000 } = {}
   }
 }
 
-export function createApp({ appConfig = config, queryPool = pool, readinessTimeoutMs = 3000 } = {}) {
+export function createApp({
+  appConfig = config,
+  queryPool = pool,
+  readinessTimeoutMs = 3000,
+  googlePlacesService,
+  googlePlacesAuthMiddleware,
+} = {}) {
   const instance = express();
 
   instance.disable("x-powered-by");
@@ -125,6 +133,13 @@ export function createApp({ appConfig = config, queryPool = pool, readinessTimeo
   instance.use("/api/favorites", favoriteRoutes);
   instance.use("/api/plans", planRoutes);
   instance.use("/api/admin", adminReviewRouter);
+  instance.use(
+    "/api/google-places",
+    createGooglePlacesRouter({
+      service: googlePlacesService ?? createGooglePlacesService({ appConfig }),
+      authMiddleware: googlePlacesAuthMiddleware,
+    }),
+  );
 
   instance.use("/api", (req, res) => res.status(404).json({ error: "Endpoint was not found." }));
 

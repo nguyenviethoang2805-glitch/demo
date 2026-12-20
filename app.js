@@ -234,6 +234,63 @@
     return `<svg class="${cls}" aria-hidden="true"><use href="#${id}"/></svg>`;
   }
 
+  const ALLOWED_GOOGLE_MAPS_HOSTS = new Set([
+    "maps.google.com",
+    "www.google.com",
+    "google.com",
+    "maps.app.goo.gl",
+    "goo.gl",
+  ]);
+
+  function validateGoogleMapsUriClient(rawUri) {
+    if (typeof rawUri !== "string") return null;
+    const trimmed = rawUri.trim();
+    if (!trimmed) return null;
+    try {
+      const parsed = new URL(trimmed);
+      if (parsed.protocol !== "https:") return null;
+      const host = parsed.hostname.toLowerCase();
+      if (ALLOWED_GOOGLE_MAPS_HOSTS.has(host)) return parsed.toString();
+      if (/^maps\.google\.[a-z.]{2,}$/i.test(host)) return parsed.toString();
+      if (/^(?:www\.)?google\.[a-z.]{2,}$/i.test(host) && parsed.pathname.startsWith("/maps")) {
+        return parsed.toString();
+      }
+      return null;
+    } catch {
+      return null;
+    }
+  }
+
+  function validateHttpsUriClient(rawUri) {
+    if (typeof rawUri !== "string") return null;
+    const trimmed = rawUri.trim();
+    if (!trimmed) return null;
+    try {
+      const parsed = new URL(trimmed);
+      return parsed.protocol === "https:" ? parsed.toString() : null;
+    } catch {
+      return null;
+    }
+  }
+
+  function formatGoogleOpenNow(openNow) {
+    if (openNow === true) return { label: "Đang mở", className: "is-open" };
+    if (openNow === false) return { label: "Đang đóng cửa", className: "is-closed" };
+    return { label: "Chưa rõ giờ mở", className: "is-unknown" };
+  }
+
+  function filterGooglePlacesResults(items, { openOnly = false } = {}) {
+    if (!Array.isArray(items)) return [];
+    return items.filter((item) => {
+      if (!item || typeof item !== "object") return false;
+      if (typeof item.googlePlaceId !== "string" || !item.googlePlaceId.trim()) return false;
+      if (typeof item.name !== "string" || !item.name.trim()) return false;
+      if (item.businessStatus !== "OPERATIONAL") return false;
+      if (openOnly && item.openNow !== true) return false;
+      return true;
+    });
+  }
+
   function money(amount) {
     const safe = isFiniteNumber(amount) ? amount : 0;
     return `${new Intl.NumberFormat("vi-VN").format(Math.round(safe))}đ`;
@@ -1086,6 +1143,9 @@
     sanitizeImageUrl,
     createIllustrativePlaceholderSvg,
     resolveIllustrativePhoto,
+    validateGoogleMapsUriClient,
+    formatGoogleOpenNow,
+    filterGooglePlacesResults,
     money,
     formatPrice,
     formatDistance,
@@ -1692,6 +1752,7 @@
             }
           });
       } else if (justLoggedOut) {
+        clearGooglePlacesState();
         loadGuestData();
         renderCampusHeader();
         renderPlaces();
@@ -1943,6 +2004,10 @@
       if (event.key === "Escape" && settingsBackdrop && !settingsBackdrop.hidden) {
         settingsBackdrop.hidden = true;
         doc.body.style.overflow = "";
+      }
+      const googleBackdrop = doc.querySelector("#google-places-backdrop");
+      if (event.key === "Escape" && googleBackdrop && !googleBackdrop.hidden) {
+        closeGooglePlacesModal();
       }
     });
 
@@ -2252,10 +2317,11 @@
       if (search.classList.contains("mobile-open")) doc.querySelector("#search-input").focus();
     });
 
-    doc.querySelector("#campus-select").addEventListener("change", (event) => {
-      const nextSlug = event.target.value;
-      if (!nextSlug || nextSlug === state.campusSlug) return;
-      syncCoordinator.onCampusSwitch();
+      doc.querySelector("#campus-select").addEventListener("change", (event) => {
+        const nextSlug = event.target.value;
+        if (!nextSlug || nextSlug === state.campusSlug) return;
+        clearGooglePlacesState();
+        syncCoordinator.onCampusSwitch();
       state.campusSlug = nextSlug;
       doc.querySelector("#combo-results").hidden = true;
       saveGuestState();
@@ -2263,6 +2329,244 @@
       renderPlanner();
       fetchPlacesForCampus();
     });
+
+    // --- Dedicated Google Places Nearby Search Controller (strictly in-memory, isolated) ---
+    const googlePlacesState = {
+      items: [],
+      fetchedAt: null,
+      campusSlug: null,
+      loading: false,
+      openOnly: false,
+      requestVersion: 0,
+      abortController: null,
+      errorMessage: "",
+      hasSearched: false,
+    };
+
+    function clearGooglePlacesState({ keepOpen = false } = {}) {
+      googlePlacesState.requestVersion += 1;
+      if (googlePlacesState.abortController) {
+        try {
+          googlePlacesState.abortController.abort();
+        } catch {
+          // Ignore abort cleanup errors.
+        }
+        googlePlacesState.abortController = null;
+      }
+      googlePlacesState.items = [];
+      googlePlacesState.fetchedAt = null;
+      googlePlacesState.campusSlug = null;
+      googlePlacesState.loading = false;
+      googlePlacesState.errorMessage = "";
+      googlePlacesState.hasSearched = false;
+      if (!keepOpen) {
+        const backdrop = doc.querySelector("#google-places-backdrop");
+        if (backdrop && !backdrop.hidden) {
+          backdrop.hidden = true;
+          doc.body.style.overflow = "";
+        }
+      }
+      renderGooglePlacesPanel();
+    }
+
+    function closeGooglePlacesModal() {
+      clearGooglePlacesState({ keepOpen: false });
+    }
+
+    function renderGooglePlacesPanel() {
+      const backdrop = doc.querySelector("#google-places-backdrop");
+      if (!backdrop) return;
+      const select = doc.querySelector("#campus-select");
+      const selectedOption = select && select.selectedIndex >= 0 ? select.options[select.selectedIndex] : null;
+      const campusName = (selectedOption?.textContent || campusDirectory.getBySlug(state.campusSlug)?.name || state.campusSlug).trim();
+      const noteEl = doc.querySelector("#google-places-campus-note");
+      if (noteEl) noteEl.textContent = `Khu vực tìm kiếm: ${campusName}`;
+
+      const isSignedIn = apiClient.isAuthenticated;
+      const authGate = doc.querySelector("#google-auth-gate");
+      const controls = doc.querySelector("#google-places-controls");
+      if (authGate) authGate.hidden = isSignedIn;
+      if (controls) controls.hidden = !isSignedIn;
+
+      const searchBtn = doc.querySelector("#google-search-button");
+      const refreshBtn = doc.querySelector("#google-refresh-button");
+      if (searchBtn) {
+        searchBtn.disabled = googlePlacesState.loading;
+        searchBtn.textContent = googlePlacesState.loading
+          ? "Đang tìm trên Google Maps…"
+          : "Tìm quán trên Google Maps";
+      }
+      if (refreshBtn) {
+        refreshBtn.hidden = !googlePlacesState.hasSearched || googlePlacesState.loading;
+        refreshBtn.disabled = googlePlacesState.loading;
+      }
+
+      const freshnessEl = doc.querySelector("#google-places-freshness");
+      if (freshnessEl) {
+        if (googlePlacesState.fetchedAt) {
+          const ts = formatTimestamp(googlePlacesState.fetchedAt);
+          freshnessEl.hidden = false;
+          freshnessEl.textContent = ts
+            ? `Theo Google Maps · Truy vấn lúc ${ts}`
+            : "Theo Google Maps";
+        } else {
+          freshnessEl.hidden = true;
+          freshnessEl.textContent = "";
+        }
+      }
+
+      const statusEl = doc.querySelector("#google-places-status");
+      if (statusEl) {
+        if (googlePlacesState.errorMessage) {
+          statusEl.hidden = false;
+          statusEl.className = "google-places-status is-error";
+          statusEl.textContent = googlePlacesState.errorMessage;
+        } else if (googlePlacesState.loading) {
+          statusEl.hidden = false;
+          statusEl.className = "google-places-status";
+          statusEl.textContent = "Đang truy vấn trực tiếp từ Google Places API (New)…";
+        } else {
+          statusEl.hidden = true;
+          statusEl.textContent = "";
+        }
+      }
+
+      const listEl = doc.querySelector("#google-places-list");
+      if (!listEl) return;
+      if (!isSignedIn || googlePlacesState.loading || !googlePlacesState.hasSearched) {
+        listEl.innerHTML = "";
+        return;
+      }
+
+      const filtered = filterGooglePlacesResults(googlePlacesState.items, {
+        openOnly: googlePlacesState.openOnly,
+      });
+
+      if (filtered.length === 0) {
+        listEl.innerHTML = googlePlacesState.errorMessage
+          ? ""
+          : `<div class="google-places-status">Không có địa điểm đang hoạt động phù hợp bộ lọc hiện tại theo Google Maps.</div>`;
+        return;
+      }
+
+      listEl.innerHTML = filtered
+        .map((item) => {
+          const openState = formatGoogleOpenNow(item.openNow);
+          const ratingText = isFiniteNumber(item.rating)
+            ? `★ ${escapeHtml(item.rating.toFixed(1))}`
+            : "Đánh giá: Chưa cập nhật";
+          const countText = isFiniteNumber(item.userRatingCount)
+            ? `${Math.trunc(item.userRatingCount)} lượt đánh giá`
+            : "Chưa cập nhật lượt đánh giá";
+          const safeMapsUri = validateGoogleMapsUriClient(item.googleMapsUri);
+          const attributionsHtml = Array.isArray(item.attributions) && item.attributions.length
+            ? `<div class="google-attributions">Nguồn: ${item.attributions
+                .map((attr) => {
+                  const provider = escapeHtml(attr.provider || "");
+                  const safeUri = validateHttpsUriClient(attr.providerUri);
+                  return safeUri
+                    ? `<a href="${escapeHtml(safeUri)}" target="_blank" rel="noopener noreferrer">${provider}</a>`
+                    : provider;
+                })
+                .join(", ")}</div>`
+            : "";
+
+          return `
+        <article class="google-place-card">
+          <div class="google-place-top">
+            <h3>${escapeHtml(item.name)}</h3>
+            <span class="google-place-open ${openState.className}">${escapeHtml(openState.label)}</span>
+          </div>
+          <p class="google-place-address">${escapeHtml(item.address || "Địa chỉ: Chưa cập nhật")}</p>
+          <div class="google-place-meta">
+            <span>${ratingText} · ${escapeHtml(countText)}</span>
+            ${
+              safeMapsUri
+                ? `<a class="google-maps-cta" href="${escapeHtml(safeMapsUri)}" target="_blank" rel="noopener noreferrer">Mở Google Maps ${svgIcon("ico-arrow-up-right")}</a>`
+                : ""
+            }
+          </div>
+          ${attributionsHtml}
+        </article>`;
+        })
+        .join("");
+    }
+
+    async function runGooglePlacesSearch() {
+      if (googlePlacesState.loading) return;
+      if (!apiClient.isAuthenticated) {
+        renderGooglePlacesPanel();
+        return;
+      }
+
+      const category = doc.querySelector("#google-category-select")?.value || "food";
+      const radiusM = Number.parseInt(doc.querySelector("#google-radius-select")?.value || "1500", 10);
+      const campusSlug = state.campusSlug;
+      const reqVersion = ++googlePlacesState.requestVersion;
+      const controller = new AbortController();
+      googlePlacesState.abortController = controller;
+      googlePlacesState.loading = true;
+      googlePlacesState.errorMessage = "";
+      renderGooglePlacesPanel();
+
+      try {
+        const response = await apiClient.searchGoogleNearby(
+          { campusSlug, category, radiusM },
+          { signal: controller.signal },
+        );
+        if (reqVersion !== googlePlacesState.requestVersion || state.campusSlug !== campusSlug) {
+          return;
+        }
+        googlePlacesState.items = Array.isArray(response.data) ? response.data : [];
+        googlePlacesState.fetchedAt = response.fetchedAt || new Date().toISOString();
+        googlePlacesState.campusSlug = campusSlug;
+        googlePlacesState.hasSearched = true;
+        googlePlacesState.errorMessage = "";
+      } catch (error) {
+        if (error?.name === "AbortError" || reqVersion !== googlePlacesState.requestVersion) {
+          return;
+        }
+        googlePlacesState.items = [];
+        googlePlacesState.fetchedAt = null;
+        googlePlacesState.hasSearched = true;
+        googlePlacesState.errorMessage =
+          error?.message || "Không thể tìm địa điểm trên Google Maps lúc này.";
+      } finally {
+        if (reqVersion === googlePlacesState.requestVersion) {
+          googlePlacesState.loading = false;
+          googlePlacesState.abortController = null;
+          renderGooglePlacesPanel();
+        }
+      }
+    }
+
+    const googleOpenBtn = doc.querySelector("#google-places-open");
+    const googleBackdrop = doc.querySelector("#google-places-backdrop");
+    if (googleOpenBtn && googleBackdrop) {
+      googleOpenBtn.addEventListener("click", () => {
+        if (googlePlacesState.campusSlug && googlePlacesState.campusSlug !== state.campusSlug) {
+          clearGooglePlacesState({ keepOpen: true });
+        }
+        googleBackdrop.hidden = false;
+        doc.body.style.overflow = "hidden";
+        renderGooglePlacesPanel();
+        doc.querySelector("#google-places-close")?.focus();
+      });
+      doc.querySelector("#google-places-close")?.addEventListener("click", closeGooglePlacesModal);
+      googleBackdrop.addEventListener("click", (event) => {
+        if (event.target === googleBackdrop) closeGooglePlacesModal();
+      });
+      doc.querySelector("#google-open-login")?.addEventListener("click", () => {
+        closeGooglePlacesModal();
+        doc.querySelector("#account-button")?.click();
+      });
+      doc.querySelector("#google-search-button")?.addEventListener("click", runGooglePlacesSearch);
+      doc.querySelector("#google-refresh-button")?.addEventListener("click", runGooglePlacesSearch);
+      doc.querySelector("#google-open-only")?.addEventListener("change", (event) => {
+        googlePlacesState.openOnly = Boolean(event.target.checked);
+        renderGooglePlacesPanel();
+      });
+    }
 
     // --- Theme & Settings Controller (Modern Web Guidance) ---
     const THEME_STORAGE_KEY = "color-scheme";
