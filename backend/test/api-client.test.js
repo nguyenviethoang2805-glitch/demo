@@ -334,6 +334,42 @@ test("API connection errors show student-facing Vietnamese message without npm o
   });
 });
 
+test("non-JSON 404 and empty 200 responses return actionable Vietnamese errors instead of Unexpected end of JSON input", async () => {
+  const static404Client = new UniGoApiClient({
+    baseUrl: "/api",
+    fetchImpl: async () => new Response("Not Found", { status: 404, headers: { "content-type": "text/plain" } }),
+  });
+
+  await assert.rejects(
+    static404Client.listCampuses(),
+    (error) => {
+      assert.equal(error.status, 404);
+      assert.equal(error.backendUnavailable, true);
+      assert.match(error.message, /Static Site|Web API|UNIGO_API_BASE/i);
+      return true;
+    },
+  );
+
+  // initializeAuth should treat static 404 as backendUnavailable and return null cleanly
+  const authResult = await static404Client.initializeAuth();
+  assert.equal(authResult, null);
+
+  const empty200Client = new UniGoApiClient({
+    baseUrl: "/api",
+    fetchImpl: async () => new Response("", { status: 200, headers: { "content-type": "text/plain" } }),
+  });
+
+  await assert.rejects(
+    empty200Client.register({ displayName: "SV", email: "sv@example.com", password: "password123" }),
+    (error) => {
+      assert.equal(error.name, "ApiInvalidResponseError");
+      assert.equal(error.backendUnavailable, true);
+      assert.doesNotMatch(error.message, /Unexpected end of JSON/i);
+      return true;
+    },
+  );
+});
+
 test("authenticated client sends login and combo requests with cookies and preserves guest isolation", async () => {
   const calls = [];
   const { store, storage } = createMockStorage();

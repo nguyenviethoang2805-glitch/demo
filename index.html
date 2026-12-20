@@ -20,6 +20,93 @@
     <link rel="stylesheet" href="styles.css" />
   </head>
   <body>
+    <svg class="svg-sprite" aria-hidden="true" focusable="false">
+      <symbol id="ico-search" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+        <circle cx="11" cy="11" r="7" />
+        <path d="m20 20-3.8-3.8" />
+      </symbol>
+      <symbol id="ico-pin" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M12 21s-6.5-5.6-6.5-11A6.5 6.5 0 0 1 18.5 10c0 5.4-6.5 11-6.5 11Z" />
+        <circle cx="12" cy="10" r="2.4" />
+      </symbol>
+      <symbol id="ico-chevron-down" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+        <path d="m6 9 6 6 6-6" />
+      </symbol>
+      <symbol id="ico-receipt" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+        <rect x="4" y="3" width="16" height="18" rx="2.5" />
+        <path d="M8 8h8M8 12h8M8 16h5" />
+      </symbol>
+      <symbol id="ico-user" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+        <circle cx="12" cy="8.5" r="3.5" />
+        <path d="M5.5 19.5a6.5 6.5 0 0 1 13 0" />
+      </symbol>
+      <symbol id="ico-users" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+        <circle cx="9.5" cy="8.5" r="3" />
+        <path d="M3.5 19a6 6 0 0 1 12 0" />
+        <path d="M16.5 6.2a2.6 2.6 0 0 1 0 5.1" />
+        <path d="M20.5 19a4.8 4.8 0 0 0-3.2-4.5" />
+      </symbol>
+      <symbol id="ico-grid" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+        <rect x="4" y="4" width="6.5" height="6.5" rx="1.5" />
+        <rect x="13.5" y="4" width="6.5" height="6.5" rx="1.5" />
+        <rect x="4" y="13.5" width="6.5" height="6.5" rx="1.5" />
+        <rect x="13.5" y="13.5" width="6.5" height="6.5" rx="1.5" />
+      </symbol>
+      <symbol id="ico-utensils" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M7 3v8M5 3v5a2 2 0 0 0 4 0V3M7 11v10" />
+        <path d="M16 3v18M16 3c2.4 0 3.5 2 3.5 5.5S18.4 13 16 13" />
+      </symbol>
+      <symbol id="ico-coffee" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M4 9h12v5.5a4.5 4.5 0 0 1-4.5 4.5h-3A4.5 4.5 0 0 1 4 14.5V9Z" />
+        <path d="M16 10h2a2.5 2.5 0 0 1 0 5h-2" />
+        <path d="M7.5 4.5v2M12.5 4.5v2" />
+      </symbol>
+      <symbol id="ico-snack" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M5 10.5c0-3.2 3.1-5.5 7-5.5s7 2.3 7 5.5H5Z" />
+        <path d="M4 14h16" />
+        <path d="M5.5 14v2.5A2.5 2.5 0 0 0 8 19h8a2.5 2.5 0 0 0 2.5-2.5V14" />
+      </symbol>
+      <symbol id="ico-activity" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+        <circle cx="12" cy="12" r="8" />
+        <path d="M8.5 8.5 15.5 15.5M15.5 8.5l-7 7" />
+      </symbol>
+      <symbol id="ico-ticket" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M4 8a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2v2a2 2 0 0 0 0 4v2a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2v-2a2 2 0 0 0 0-4V8Z" />
+        <path d="M13 6v12" stroke-dasharray="2.5 2.5" />
+      </symbol>
+      <symbol id="ico-map" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M9 5 4 7v12l5-2 6 2 5-2V5l-5 2-6-2Z" />
+        <path d="M9 5v12M15 7v12" />
+      </symbol>
+      <symbol id="ico-rotate-ccw" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M4 10a8 8 0 1 1 2.2 5.6" />
+        <path d="M4 5v5h5" />
+      </symbol>
+      <symbol id="ico-plus" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
+        <path d="M12 5v14M5 12h14" />
+      </symbol>
+      <symbol id="ico-arrow-up-right" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M7 17 17 7M9 7h8v8" />
+      </symbol>
+      <symbol id="ico-arrow-down" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M12 5v14M6.5 13.5 12 19l5.5-5.5" />
+      </symbol>
+      <symbol id="ico-heart" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M12 20s-7-4.4-8.8-8.6A4.7 4.7 0 0 1 12 6.8a4.7 4.7 0 0 1 8.8 4.6C19 15.6 12 20 12 20Z" />
+      </symbol>
+      <symbol id="ico-star" viewBox="0 0 24 24" fill="currentColor">
+        <path d="m12 3.4 2.65 5.37 5.93.86-4.29 4.18 1.01 5.91L12 16.93l-5.3 2.79 1.01-5.91-4.29-4.18 5.93-.86L12 3.4Z" />
+      </symbol>
+      <symbol id="ico-alert" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+        <circle cx="12" cy="12" r="9" />
+        <path d="M12 8v4.5M12 16h.01" />
+      </symbol>
+      <symbol id="ico-layers" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+        <path d="m12 4 8 4.5-8 4.5-8-4.5L12 4Z" />
+        <path d="m4 13.5 8 4.5 8-4.5" />
+      </symbol>
+    </svg>
+
     <header class="site-header">
       <a class="brand" href="#" aria-label="UniGo trang chủ">
         <span class="brand-mark" aria-hidden="true">
@@ -33,53 +120,81 @@
       </a>
 
       <label class="search-box">
-        <svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><circle cx="10.8" cy="10.8" r="6.8" stroke="currentColor" stroke-width="1.8"/><path d="m16 16 4.2 4.2" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
+        <svg class="ui-icon" aria-hidden="true"><use href="#ico-search" /></svg>
         <input id="search-input" type="search" placeholder="Tên quán, món ăn, khu vực..." autocomplete="off" />
-        <kbd>⌘ K</kbd>
       </label>
 
       <label class="campus-select">
-        <span class="campus-pin" aria-hidden="true">⌖</span>
-        <span class="campus-copy"><small>Khám phá quanh</small>
-          <select id="campus-select" aria-label="Chọn trường đại học">
-            <option value="utt-demo" data-campus-slug="utt-demo">Đại học Công nghệ Giao thông Vận tải (UTT)</option>
-            <option value="hust" data-campus-slug="hust">Đại học Bách khoa Hà Nội</option>
-            <option value="neu" data-campus-slug="neu">Đại học Kinh tế Quốc dân (NEU)</option>
-            <option value="thuong-mai" data-campus-slug="thuong-mai">Đại học Thương mại</option>
-          </select>
+        <span class="campus-pin" aria-hidden="true">
+          <svg class="ui-icon" aria-hidden="true"><use href="#ico-pin" /></svg>
         </span>
-        <span class="chevron" aria-hidden="true">⌄</span>
+        <span class="campus-copy">
+          <small>Khám phá quanh</small>
+          <span class="campus-select-field">
+            <select id="campus-select" aria-label="Chọn trường đại học">
+              <option value="utt-demo" data-campus-slug="utt-demo">Đại học Công nghệ Giao thông Vận tải (UTT)</option>
+              <option value="hust" data-campus-slug="hust">Đại học Bách khoa Hà Nội</option>
+              <option value="neu" data-campus-slug="neu">Đại học Kinh tế Quốc dân (NEU)</option>
+              <option value="thuong-mai" data-campus-slug="thuong-mai">Đại học Thương mại</option>
+            </select>
+            <svg class="ui-icon chevron" aria-hidden="true"><use href="#ico-chevron-down" /></svg>
+          </span>
+        </span>
       </label>
 
       <button class="header-budget" id="budget-focus" type="button">
-        <span aria-hidden="true">▤</span><span>Dự toán của bạn</span><b id="header-count">0</b>
+        <svg class="ui-icon" aria-hidden="true"><use href="#ico-receipt" /></svg>
+        <span>Dự toán của bạn</span>
+        <b id="header-count">0</b>
       </button>
-      <button class="account-button" id="account-button" type="button">Đăng nhập</button>
+      <button class="account-button" id="account-button" type="button" aria-label="Đăng nhập">
+        <svg class="ui-icon account-icon" aria-hidden="true"><use href="#ico-user" /></svg>
+        <span class="account-label">Đăng nhập</span>
+      </button>
       <button class="mobile-search" id="mobile-search" aria-label="Tìm kiếm" type="button">
-        <svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><circle cx="10.8" cy="10.8" r="6.8" stroke="currentColor" stroke-width="1.8"/><path d="m16 16 4.2 4.2" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
+        <svg class="ui-icon" aria-hidden="true"><use href="#ico-search" /></svg>
       </button>
     </header>
 
     <main>
       <section class="intro">
         <div>
-          <div class="eyebrow" id="campus-eyebrow"><span class="live-dot"></span> GỢI Ý QUANH TRƯỜNG <span class="eyebrow-divider">/</span> UTT · THANH LIỆT, HÀ NỘI</div>
+          <div class="eyebrow" id="campus-eyebrow">QUANH TRƯỜNG <span class="eyebrow-divider">/</span> UTT · THANH LIỆT, HÀ NỘI</div>
           <h1>Đi đâu <span>quanh trường?</span></h1>
-          <p>Chỗ hay, giá xinh — lên kèo vui mà không lo quá ví.</p>
+          <p>Tìm quán ăn, cà phê và điểm vui chơi quanh trường với dự toán chi phí rõ ràng.</p>
         </div>
-        <div class="weather-chip"><span aria-hidden="true">☀</span><span><b>26°</b> Hà Nội hôm nay</span></div>
       </section>
 
       <nav class="category-nav" aria-label="Danh mục địa điểm">
         <div class="category-list" id="category-list">
-          <button class="category-tab active" data-category="Tất cả"><span>✦</span>Tất cả</button>
-          <button class="category-tab" data-category="Ăn uống" aria-haspopup="true" aria-expanded="false"><span>♨</span>Ăn uống<span class="tab-chevron">⌄</span></button>
-          <button class="category-tab" data-category="Cà phê" aria-haspopup="true" aria-expanded="false"><span>☕</span>Cà phê<span class="tab-chevron">⌄</span></button>
-          <button class="category-tab" data-category="Ăn vặt"><span>♧</span>Ăn vặt</button>
-          <button class="category-tab" data-category="Vui chơi"><span>◉</span>Vui chơi</button>
-          <button class="category-tab" data-category="Giải trí"><span>♫</span>Giải trí</button>
+          <button class="category-tab active" data-category="Tất cả" type="button">
+            <svg class="ui-icon tab-icon" aria-hidden="true"><use href="#ico-grid" /></svg>
+            <span>Tất cả</span>
+          </button>
+          <button class="category-tab" data-category="Ăn uống" type="button" aria-haspopup="true" aria-expanded="false">
+            <svg class="ui-icon tab-icon" aria-hidden="true"><use href="#ico-utensils" /></svg>
+            <span>Ăn uống</span>
+            <svg class="ui-icon tab-chevron" aria-hidden="true"><use href="#ico-chevron-down" /></svg>
+          </button>
+          <button class="category-tab" data-category="Cà phê" type="button" aria-haspopup="true" aria-expanded="false">
+            <svg class="ui-icon tab-icon" aria-hidden="true"><use href="#ico-coffee" /></svg>
+            <span>Cà phê</span>
+            <svg class="ui-icon tab-chevron" aria-hidden="true"><use href="#ico-chevron-down" /></svg>
+          </button>
+          <button class="category-tab" data-category="Ăn vặt" type="button">
+            <svg class="ui-icon tab-icon" aria-hidden="true"><use href="#ico-snack" /></svg>
+            <span>Ăn vặt</span>
+          </button>
+          <button class="category-tab" data-category="Vui chơi" type="button">
+            <svg class="ui-icon tab-icon" aria-hidden="true"><use href="#ico-activity" /></svg>
+            <span>Vui chơi</span>
+          </button>
+          <button class="category-tab" data-category="Giải trí" type="button">
+            <svg class="ui-icon tab-icon" aria-hidden="true"><use href="#ico-ticket" /></svg>
+            <span>Giải trí</span>
+          </button>
         </div>
-        <span class="nav-note" id="campus-nav-note"><span class="live-dot"></span> Đang cập nhật quanh UTT</span>
+        <span class="nav-note" id="campus-nav-note">Khu vực UTT</span>
         <div class="category-popover" id="category-popover" hidden>
           <div class="popover-heading">
             <div><span class="popover-kicker">KHÁM PHÁ THEO MÓN</span><h3 id="popover-title"></h3></div>
@@ -93,20 +208,20 @@
         <div class="filter-group">
           <span class="filter-label">Khoảng cách</span>
           <div class="pill-options" data-filter="distance">
-            <button class="filter-pill selected" data-value="all">Tất cả</button>
-            <button class="filter-pill" data-value="1">≤ 1 km</button>
-            <button class="filter-pill" data-value="3">≤ 3 km</button>
-            <button class="filter-pill" data-value="5">≤ 5 km</button>
+            <button class="filter-pill selected" data-value="all" type="button">Tất cả</button>
+            <button class="filter-pill" data-value="1" type="button">≤ 1 km</button>
+            <button class="filter-pill" data-value="3" type="button">≤ 3 km</button>
+            <button class="filter-pill" data-value="5" type="button">≤ 5 km</button>
           </div>
         </div>
         <span class="filter-divider"></span>
         <div class="filter-group">
           <span class="filter-label">Ngân sách</span>
           <div class="pill-options" data-filter="budget">
-            <button class="filter-pill" data-value="under35">&lt; 35k</button>
-            <button class="filter-pill" data-value="35to70">35–70k</button>
-            <button class="filter-pill" data-value="70to150">70–150k</button>
-            <button class="filter-pill" data-value="over150">&gt; 150k</button>
+            <button class="filter-pill" data-value="under35" type="button">&lt; 35k</button>
+            <button class="filter-pill" data-value="35to70" type="button">35–70k</button>
+            <button class="filter-pill" data-value="70to150" type="button">70–150k</button>
+            <button class="filter-pill" data-value="over150" type="button">&gt; 150k</button>
           </div>
         </div>
         <div class="sort-control">
@@ -125,11 +240,15 @@
           <div class="results-heading">
             <div>
               <h2>Điểm đến quanh bạn <span class="result-count" id="result-count">0 địa điểm</span></h2>
-              <p id="campus-subtitle">Được sinh viên UTT yêu thích tuần này <span aria-hidden="true">↗</span></p>
+              <p id="campus-subtitle">Địa điểm được sinh viên UTT lựa chọn quanh trường</p>
             </div>
-            <button class="map-link" id="map-link" type="button"><span aria-hidden="true">⌖</span> Xem bản đồ</button>
+            <button class="map-link" id="map-link" type="button">
+              <svg class="ui-icon" aria-hidden="true"><use href="#ico-map" /></svg>
+              <span>Xem bản đồ</span>
+            </button>
           </div>
-          <div class="status-banner" id="places-status-banner" role="status" aria-live="polite" hidden>
+          <div class="status-banner" id="places-status-banner" role="alert" aria-live="polite" hidden>
+            <svg class="ui-icon status-banner-icon" aria-hidden="true"><use href="#ico-alert" /></svg>
             <div class="status-banner-copy">
               <strong id="places-status-title"></strong>
               <span id="places-status-message"></span>
@@ -138,28 +257,48 @@
           </div>
           <div class="places-grid" id="places-grid" aria-live="polite" aria-busy="false"></div>
           <div class="empty-state" id="empty-state" hidden>
-            <span>⌕</span><h3>Chưa tìm thấy địa điểm phù hợp</h3><p>Thử đổi từ khóa hoặc nới rộng bộ lọc nhé.</p>
+            <span class="empty-state-icon" aria-hidden="true">
+              <svg class="ui-icon" aria-hidden="true"><use href="#ico-search" /></svg>
+            </span>
+            <h3>Chưa tìm thấy địa điểm phù hợp</h3>
+            <p>Thử đổi từ khóa hoặc nới rộng bộ lọc khoảng cách và ngân sách.</p>
             <button id="reset-filters" type="button">Xóa bộ lọc</button>
           </div>
-          <button class="load-more" id="load-more" type="button">Khám phá thêm địa điểm <span>↓</span></button>
+          <button class="load-more" id="load-more" type="button" hidden>
+            <span>Khám phá thêm địa điểm</span>
+            <svg class="ui-icon" aria-hidden="true"><use href="#ico-arrow-down" /></svg>
+          </button>
         </section>
 
         <aside class="planner" id="planner">
           <div class="planner-top">
-            <div><div class="planner-kicker"><span>✳</span> LÊN KÈO CÓ KẾ HOẠCH</div><h2>Dự toán buổi đi <span class="selected-count" id="selected-count">0 quán</span></h2></div>
-            <button class="icon-button" id="clear-plan" type="button" aria-label="Xóa dự toán" title="Xóa dự toán">↺</button>
+            <div>
+              <div class="planner-kicker">KẾ HOẠCH NHÓM</div>
+              <h2>Dự toán buổi đi <span class="selected-count" id="selected-count">0 quán</span></h2>
+            </div>
+            <button class="icon-button" id="clear-plan" type="button" aria-label="Xóa dự toán" title="Xóa dự toán">
+              <svg class="ui-icon" aria-hidden="true"><use href="#ico-rotate-ccw" /></svg>
+            </button>
           </div>
-          <div class="planner-caption">Tính nhanh để vui tới bến, về vẫn còn tiền.</div>
+          <div class="planner-caption">Ước tính chi phí nhóm theo từng địa điểm đã chọn.</div>
           <div class="sync-banner" id="plan-sync-banner" role="status" aria-live="polite" hidden>
             <span id="plan-sync-message">Dự toán chưa được đồng bộ lên tài khoản.</span>
             <button class="retry-sync-button" id="retry-plan-sync" type="button">Thử lưu lại</button>
           </div>
           <div class="trip-people">
-            <div><span class="people-icon">♙</span><span><b>Số người</b><small>Chia bill cho công bằng</small></span></div>
+            <div>
+              <span class="people-icon" aria-hidden="true">
+                <svg class="ui-icon" aria-hidden="true"><use href="#ico-users" /></svg>
+              </span>
+              <span><b>Số người</b><small>Chia đều chi phí nhóm</small></span>
+            </div>
             <div class="stepper"><button id="people-minus" type="button" aria-label="Giảm số người">−</button><b id="people-count">2</b><button id="people-plus" type="button" aria-label="Tăng số người">+</button></div>
           </div>
           <div class="planned-list" id="planned-list"></div>
-          <button class="add-place-hint" id="browse-places" type="button"><span>＋</span> Thêm địa điểm vào kèo</button>
+          <button class="add-place-hint" id="browse-places" type="button">
+            <svg class="ui-icon" aria-hidden="true"><use href="#ico-plus" /></svg>
+            <span>Thêm địa điểm vào kèo</span>
+          </button>
           <div class="cost-breakdown">
             <div class="cost-line"><span>Ăn uống <small id="meal-note">Chưa chọn địa điểm</small></span><b id="meal-cost">0đ</b></div>
             <div class="cost-line"><span>Di chuyển <small>Ước tính khứ hồi</small></span><b id="travel-cost">0đ</b></div>
@@ -171,18 +310,23 @@
             <input id="budget-slider" type="range" min="50000" max="500000" step="10000" value="150000" aria-label="Ngân sách mỗi người" />
             <div class="budget-foot"><span>50k</span><span>500k</span></div>
             <div class="budget-meter" role="progressbar" aria-label="Mức sử dụng ngân sách mỗi người" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><span id="budget-meter-fill"></span></div>
-            <div class="budget-status"><span class="status-dot"></span><span id="budget-status-text">Thêm địa điểm để bắt đầu tính nhé!</span></div>
+            <div class="budget-status"><span class="status-dot"></span><span id="budget-status-text">Thêm địa điểm để bắt đầu tính chi phí.</span></div>
           </div>
-          <div class="planner-tip"><span>✦</span><span><b>Mẹo nhỏ:</b> Đi nhóm 3–4 người thường tiết kiệm hơn 20% đó!</span></div>
           <div class="combo-tool">
-            <button class="combo-button" id="suggest-combo" type="button">✦ Gợi ý combo vừa ví</button>
+            <button class="combo-button" id="suggest-combo" type="button">
+              <svg class="ui-icon" aria-hidden="true"><use href="#ico-layers" /></svg>
+              <span>Gợi ý combo vừa ví</span>
+            </button>
             <div class="combo-results" id="combo-results" hidden></div>
           </div>
         </aside>
       </div>
     </main>
 
-    <footer class="site-footer"><a class="footer-brand" href="#">unigo<span>.</span></a><span>Đi gần, vui hơn. Dành cho hội sinh viên ✦</span><span>Made for student life <span class="footer-heart">♥</span></span></footer>
+    <footer class="site-footer">
+      <a class="footer-brand" href="#">unigo<span>.</span></a>
+      <span>Đi gần, vui hơn · Bản đồ địa điểm và dự toán cho sinh viên</span>
+    </footer>
 
     <div class="modal-backdrop" id="modal-backdrop" hidden>
       <section class="place-modal" role="dialog" aria-modal="true" aria-labelledby="modal-title">
