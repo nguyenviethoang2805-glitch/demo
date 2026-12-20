@@ -43,7 +43,7 @@ CREATE TABLE places (
     price_reference_updated_at DATE,
     rating NUMERIC(2, 1),
     reviews_count INTEGER NOT NULL DEFAULT 0,
-    is_open BOOLEAN DEFAULT TRUE,
+    is_open BOOLEAN DEFAULT NULL,
     distance_km NUMERIC(4, 2),
     opening_hours TEXT,
     tags TEXT[] NOT NULL DEFAULT '{}',
@@ -85,14 +85,15 @@ CREATE TABLE places (
 
 ALTER TABLE places
     ADD COLUMN IF NOT EXISTS reviews_count INTEGER NOT NULL DEFAULT 0,
-    ADD COLUMN IF NOT EXISTS is_open BOOLEAN NOT NULL DEFAULT TRUE,
+    ADD COLUMN IF NOT EXISTS is_open BOOLEAN DEFAULT NULL,
     ADD COLUMN IF NOT EXISTS distance_km NUMERIC(4, 2),
     ADD COLUMN IF NOT EXISTS source_url TEXT,
     ADD COLUMN IF NOT EXISTS photo_url TEXT;
 
 ALTER TABLE places
     ALTER COLUMN address DROP NOT NULL,
-    ALTER COLUMN is_open DROP NOT NULL;
+    ALTER COLUMN is_open DROP NOT NULL,
+    ALTER COLUMN is_open DROP DEFAULT;
 
 ALTER TABLE places
     DROP CONSTRAINT IF EXISTS places_source_type_valid;

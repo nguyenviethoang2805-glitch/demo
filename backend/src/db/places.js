@@ -8,7 +8,8 @@ const sortSql = {
 };
 
 const distanceExpression = `CASE
-  WHEN campus.latitude IS NULL OR p.latitude IS NULL THEN NULL
+  WHEN campus.latitude IS NULL OR campus.longitude IS NULL
+    OR p.latitude IS NULL OR p.longitude IS NULL THEN NULL
   ELSE 6371 * 2 * ASIN(SQRT(LEAST(1::double precision,
     POWER(SIN(RADIANS((p.latitude - campus.latitude)::double precision) / 2), 2)
     + COS(RADIANS(campus.latitude::double precision))
@@ -28,8 +29,16 @@ function buildFilters(filters) {
   if (filters.campusId) clauses.push(`p.campus_id = ${add(filters.campusId)}`);
   if (filters.category) clauses.push(`p.category = ${add(filters.category)}`);
   if (filters.subcategory) clauses.push(`p.tags @> ARRAY[${add(filters.subcategory)}]::text[]`);
+  const hasBudgetFilter =
+    filters.minBudget !== undefined ||
+    filters.minBudgetExclusive !== undefined ||
+    filters.maxBudget !== undefined ||
+    filters.maxBudgetExclusive !== undefined;
+  if (hasBudgetFilter) clauses.push("p.avg_price IS NOT NULL");
   if (filters.minBudget !== undefined) clauses.push(`p.avg_price >= ${add(filters.minBudget)}`);
+  if (filters.minBudgetExclusive !== undefined) clauses.push(`p.avg_price > ${add(filters.minBudgetExclusive)}`);
   if (filters.maxBudget !== undefined) clauses.push(`p.avg_price <= ${add(filters.maxBudget)}`);
+  if (filters.maxBudgetExclusive !== undefined) clauses.push(`p.avg_price < ${add(filters.maxBudgetExclusive)}`);
   if (filters.query) {
     const param = add(`%${filters.query}%`);
     clauses.push(`(
@@ -65,6 +74,7 @@ function placeSelect(whereClause) {
       p.rating,
       p.reviews_count AS reviews,
       p.is_open AS open,
+      p.is_open AS "isOpen",
       p.opening_hours AS "openingHours",
       p.tags,
       p.source_type AS "sourceType",
@@ -107,6 +117,7 @@ export async function findApprovedPlaceById(id) {
             p.avg_price AS "avgPrice",
             p.price_reference_updated_at AS "priceReferenceUpdatedAt",
             p.rating, p.reviews_count AS reviews, p.is_open AS open,
+            p.is_open AS "isOpen",
             p.opening_hours AS "openingHours", p.tags,
             p.source_type AS "sourceType",
             p.source_url AS "sourceUrl", p.photo_url AS "photoUrl",

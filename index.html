@@ -1,8 +1,6 @@
 <!doctype html>
 <html lang="vi">
   <head>
-    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
-<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <meta name="theme-color" content="#f8f8f4" />
@@ -11,6 +9,8 @@
       content="UniGo giúp sinh viên tìm địa điểm ăn uống, cà phê và vui chơi gần trường với dự toán chi phí rõ ràng."
     />
     <title>UniGo — Đi đâu quanh trường?</title>
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" defer></script>
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link
@@ -42,10 +42,10 @@
         <span class="campus-pin" aria-hidden="true">⌖</span>
         <span class="campus-copy"><small>Khám phá quanh</small>
           <select id="campus-select" aria-label="Chọn trường đại học">
-            <option value="1" data-campus-key="utt">ĐH Giao thông Vận tải (UTT)</option>
-            <option value="2" data-campus-key="bach-khoa">ĐH Bách khoa Hà Nội</option>
-            <option value="3" data-campus-key="neu">ĐH Kinh tế Quốc dân</option>
-            <option value="4" data-campus-key="thuong-mai">ĐH Thương mại</option>
+            <option value="utt-demo" data-campus-slug="utt-demo">Đại học Công nghệ Giao thông Vận tải (UTT)</option>
+            <option value="hust" data-campus-slug="hust">Đại học Bách khoa Hà Nội</option>
+            <option value="neu" data-campus-slug="neu">Đại học Kinh tế Quốc dân (NEU)</option>
+            <option value="thuong-mai" data-campus-slug="thuong-mai">Đại học Thương mại</option>
           </select>
         </span>
         <span class="chevron" aria-hidden="true">⌄</span>
@@ -63,7 +63,7 @@
     <main>
       <section class="intro">
         <div>
-          <div class="eyebrow"><span class="live-dot"></span> GỢI Ý QUANH TRƯỜNG <span class="eyebrow-divider">/</span> CẦU GIẤY, HÀ NỘI</div>
+          <div class="eyebrow" id="campus-eyebrow"><span class="live-dot"></span> GỢI Ý QUANH TRƯỜNG <span class="eyebrow-divider">/</span> UTT · THANH LIỆT, HÀ NỘI</div>
           <h1>Đi đâu <span>quanh trường?</span></h1>
           <p>Chỗ hay, giá xinh — lên kèo vui mà không lo quá ví.</p>
         </div>
@@ -79,7 +79,7 @@
           <button class="category-tab" data-category="Vui chơi"><span>◉</span>Vui chơi</button>
           <button class="category-tab" data-category="Giải trí"><span>♫</span>Giải trí</button>
         </div>
-        <span class="nav-note"><span class="live-dot"></span> Đang cập nhật quanh UTT</span>
+        <span class="nav-note" id="campus-nav-note"><span class="live-dot"></span> Đang cập nhật quanh UTT</span>
         <div class="category-popover" id="category-popover" hidden>
           <div class="popover-heading">
             <div><span class="popover-kicker">KHÁM PHÁ THEO MÓN</span><h3 id="popover-title"></h3></div>
@@ -125,9 +125,16 @@
           <div class="results-heading">
             <div>
               <h2>Điểm đến quanh bạn <span class="result-count" id="result-count">0 địa điểm</span></h2>
-              <p>Được sinh viên UTT yêu thích tuần này <span aria-hidden="true">↗</span></p>
+              <p id="campus-subtitle">Được sinh viên UTT yêu thích tuần này <span aria-hidden="true">↗</span></p>
             </div>
             <button class="map-link" id="map-link" type="button"><span aria-hidden="true">⌖</span> Xem bản đồ</button>
+          </div>
+          <div class="status-banner" id="places-status-banner" role="status" aria-live="polite" hidden>
+            <div class="status-banner-copy">
+              <strong id="places-status-title"></strong>
+              <span id="places-status-message"></span>
+            </div>
+            <button class="retry-button" id="retry-places" type="button">Thử lại</button>
           </div>
           <div class="places-grid" id="places-grid" aria-live="polite" aria-busy="false"></div>
           <div class="empty-state" id="empty-state" hidden>
@@ -143,6 +150,10 @@
             <button class="icon-button" id="clear-plan" type="button" aria-label="Xóa dự toán" title="Xóa dự toán">↺</button>
           </div>
           <div class="planner-caption">Tính nhanh để vui tới bến, về vẫn còn tiền.</div>
+          <div class="sync-banner" id="plan-sync-banner" role="status" aria-live="polite" hidden>
+            <span id="plan-sync-message">Dự toán chưa được đồng bộ lên tài khoản.</span>
+            <button class="retry-sync-button" id="retry-plan-sync" type="button">Thử lưu lại</button>
+          </div>
           <div class="trip-people">
             <div><span class="people-icon">♙</span><span><b>Số người</b><small>Chia bill cho công bằng</small></span></div>
             <div class="stepper"><button id="people-minus" type="button" aria-label="Giảm số người">−</button><b id="people-count">2</b><button id="people-plus" type="button" aria-label="Tăng số người">+</button></div>
@@ -189,6 +200,7 @@
           <label>Tên hiển thị<input name="displayName" autocomplete="name" maxlength="80" /></label>
           <label>Email<input name="email" type="email" autocomplete="email" required maxlength="254" /></label>
           <label>Mật khẩu<input name="password" type="password" autocomplete="current-password" required minlength="8" maxlength="72" /></label>
+          <p class="auth-error" id="auth-error" role="alert" hidden></p>
           <button class="auth-submit" id="auth-submit" type="submit">Đăng nhập</button>
         </form>
         <button class="auth-mode-toggle" id="auth-mode-toggle" type="button">Chưa có tài khoản? Đăng ký</button>

@@ -1,474 +1,1200 @@
-const fallbackPlaces = window.UNIGO_PLACES || [];
-let places = [...fallbackPlaces];
-const STORAGE_KEY = "unigo_state_v1";
-const apiClient = new window.UniGoApiClient();
-let activeApiPlaceIds = new Set();
-let savedPlanPlaces = [];
-let remotePlanSyncTimer;
-let placeLoadRequestId = 0;
-let authMode = "login";
+(function attachUniGoApp(root) {
+  const STORAGE_KEY = "unigo_state_v2";
+  const LEGACY_STORAGE_KEY = "unigo_state_v1";
+  const DEFAULT_CAMPUS_SLUG = "utt-demo";
+  const DEFAULT_PEOPLE = 2;
+  const DEFAULT_TARGET = 150000;
+  const DEFAULT_TRANSPORT = 12000;
+  const SYNC_DEBOUNCE_MS = 350;
 
-// Tọa độ các trường đại học
-const CAMPUSES = [
-  { name: "ĐH Giao thông Vận tải (UTT)", short: "UTT · THANH XUÂN, HÀ NỘI", lat: 20.9854, lng: 105.7988 },
-  { name: "ĐH Bách khoa Hà Nội", short: "BÁCH KHOA · HAI BÀ TRƯNG", lat: 21.0041, lng: 105.8431 },
-  { name: "ĐH Kinh tế Quốc dân", short: "NEU · HAI BÀ TRƯNG", lat: 20.9997, lng: 105.8424 },
-  { name: "ĐH Thương mại", short: "TMU · CẦU GIẤY", lat: 21.0366, lng: 105.7749 },
-];
+  const CAMPUS_METADATA = [
+    {
+      slug: "utt-demo",
+      name: "Đại học Công nghệ Giao thông Vận tải (UTT)",
+      short: "UTT · THANH LIỆT, HÀ NỘI",
+      navLabel: "UTT",
+      aliases: ["utt", "utt-demo", "giao thong van tai", "cong nghe giao thong van tai"],
+    },
+    {
+      slug: "hust",
+      name: "Đại học Bách khoa Hà Nội",
+      short: "BÁCH KHOA · HAI BÀ TRƯNG",
+      navLabel: "Bách khoa",
+      aliases: ["hust", "bach-khoa", "bach khoa"],
+    },
+    {
+      slug: "neu",
+      name: "Đại học Kinh tế Quốc dân (NEU)",
+      short: "NEU · HAI BÀ TRƯNG",
+      navLabel: "NEU",
+      aliases: ["neu", "kinh te quoc dan"],
+    },
+    {
+      slug: "thuong-mai",
+      name: "Đại học Thương mại",
+      short: "TMU · CẦU GIẤY",
+      navLabel: "Thương mại",
+      aliases: ["thuong-mai", "tmu", "thuong mai"],
+    },
+  ];
 
-// Ảnh minh họa theo loại hình (vì OpenStreetMap không lưu ảnh quán)
-const CATEGORY_PHOTOS = {
-  "Ăn uống": [
-    "https://images.unsplash.com/photo-1546069901-ba9599a7e63c?auto=format&fit=crop&w=720&q=80",
-    "https://images.unsplash.com/photo-1569718212165-3a8278d5f624?auto=format&fit=crop&w=720&q=80",
-    "https://images.unsplash.com/photo-1555939594-58d7cb561ad1?auto=format&fit=crop&w=720&q=80",
-    "https://images.unsplash.com/photo-1582878837461-7054d7f6f2db?auto=format&fit=crop&w=720&q=80",
-  ],
-  "Cà phê": [
-    "https://images.unsplash.com/photo-1495474472287-4d71bcdd2085?auto=format&fit=crop&w=720&q=80",
-    "https://images.unsplash.com/photo-1445116572660-236099ec97a0?auto=format&fit=crop&w=720&q=80",
-    "https://images.unsplash.com/photo-1509042239860-f550ce710b93?auto=format&fit=crop&w=720&q=80",
-  ],
-  "Ăn vặt": [
-    "https://images.unsplash.com/photo-1525351484163-7529414344d8?auto=format&fit=crop&w=720&q=80",
-    "https://images.unsplash.com/photo-1551024709-8f23befc6f87?auto=format&fit=crop&w=720&q=80",
-    "https://images.unsplash.com/photo-1529042410759-befb1204b468?auto=format&fit=crop&w=720&q=80",
-  ],
-  "Vui chơi": [
-    "https://images.unsplash.com/photo-1609710228159-0fa9bd7c0827?auto=format&fit=crop&w=720&q=80",
-    "https://images.unsplash.com/photo-1626224583764-f87db24ac4ea?auto=format&fit=crop&w=720&q=80",
-  ],
-  "Giải trí": [
-    "https://images.unsplash.com/photo-1489599849927-2ee91cede3ba?auto=format&fit=crop&w=720&q=80",
-    "https://images.unsplash.com/photo-1542751371-adc38448a05e?auto=format&fit=crop&w=720&q=80",
-  ],
-};
-window.UNIGO_CATEGORY_PHOTOS = CATEGORY_PHOTOS;
-
-function loadSavedState() {
-  return apiClient.getGuestState(STORAGE_KEY);
-}
-
-const saved = loadSavedState();
-
-const state = {
-  campusIndex: 0,
-  category: "Tất cả",
-  subcategory: "",
-  distance: "all",
-  budget: "",
-  search: "",
-  sort: "near",
-  people: Number(saved.people) || 2,
-  target: Number(saved.target) || 150000,
-  selected: new Set(Array.isArray(saved.selected) ? saved.selected.map(String) : []),
-  favorites: new Set(Array.isArray(saved.favorites) ? saved.favorites.map(String) : []),
-  transportPerPerson: 12000,
-};
-
-function saveState() {
-  apiClient.saveGuestState(STORAGE_KEY, {
-    people: state.people,
-    target: state.target,
-    selected: [...state.selected],
-    favorites: [...state.favorites],
-  });
-}
-
-const grid = document.querySelector("#places-grid");
-const planner = document.querySelector("#planner");
-let popoverOpenedByHover = false;
-let clickedPopoverCategory = "";
-let placesRenderTimer;
-let nominatimSearchTimer = null;
-let leafletMapInstance = null;
-
-const subcategoryOptions = {
-  "Ăn uống": ["Cơm sinh viên", "Bún / phở", "Lẩu / nướng"],
-  "Cà phê": ["Trà sữa", "Matcha", "Học nhóm"],
-};
-
-const money = (amount) => `${new Intl.NumberFormat("vi-VN").format(amount)}đ`;
-const formatDistance = (distance) => {
-  if (!Number.isFinite(distance)) return "Khoảng cách chưa cập nhật";
-  return distance < 1 ? `${Math.round(distance * 1000)} m` : `${distance} km`;
-};
-
-const budgetMatches = (price, filter) => {
-  if (filter === "under35") return price < 35000;
-  if (filter === "35to70") return price >= 35000 && price <= 70000;
-  if (filter === "70to150") return price > 70000 && price <= 150000;
-  if (filter === "over150") return price > 150000;
-  return true;
-};
-
-function calcDistanceKm(lat1, lng1, lat2, lng2) {
-  const toRad = (deg) => (deg * Math.PI) / 180;
-  const R = 6371;
-  const dLat = toRad(lat2 - lat1);
-  const dLng = toRad(lng2 - lng1);
-  const a =
-    Math.sin(dLat / 2) ** 2 +
-    Math.cos(toRad(lat1)) * Math.cos(toRad(lat2)) * Math.sin(dLng / 2) ** 2;
-  return Number((R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a))).toFixed(2));
-}
-
-function classifyNominatimItem(item, index) {
-  const cls = (item.class || "").toLowerCase();
-  const type = (item.type || "").toLowerCase();
-  const name = (item.name || item.display_name || "").toLowerCase();
-
-  let category = "Ăn uống";
-  let subcategories = [];
-  let price = 42000;
-  let tagList = ["Nominatim", "Gần trường"];
-
-  if (
-    type === "cafe" ||
-    name.includes("coffee") ||
-    name.includes("cà phê") ||
-    name.includes("trà sữa") ||
-    name.includes("matcha")
-  ) {
-    category = "Cà phê";
-    price = name.includes("trà chanh") || name.includes("mixue") ? 25000 : 38000;
-    tagList = ["Đồ uống", "Ngồi chill", "OSM"];
-    if (name.includes("trà sữa") || name.includes("mixue")) subcategories.push("Trà sữa");
-    if (name.includes("matcha")) subcategories.push("Matcha");
-    if (name.includes("coffee") || name.includes("highlands")) subcategories.push("Học nhóm");
-  } else if (
-    type === "fast_food" ||
-    type === "ice_cream" ||
-    type === "bakery" ||
-    name.includes("bánh mì") ||
-    name.includes("xiên")
-  ) {
-    category = "Ăn vặt";
-    price = 28000;
-    tagList = ["Ăn nhanh", "Giá sinh viên"];
-  } else if (type === "cinema") {
-    category = "Giải trí";
-    price = 80000;
-    tagList = ["Xem phim", "Giải trí"];
-  } else if (
-    cls === "leisure" ||
-    type === "sports_centre" ||
-    name.includes("billiards") ||
-    name.includes("bi-a") ||
-    name.includes("cầu lông")
-  ) {
-    category = "Vui chơi";
-    price = 60000;
-    tagList = ["Đi nhóm", "Vận động"];
-  } else {
-    category = "Ăn uống";
-    if (name.includes("bún") || name.includes("phở") || name.includes("mì")) {
-      subcategories.push("Bún / phở");
-      price = 40000;
-    } else if (name.includes("lẩu") || name.includes("nướng")) {
-      subcategories.push("Lẩu / nướng");
-      price = 135000;
-    } else {
-      subcategories.push("Cơm sinh viên");
-    }
-    tagList = ["Quán ăn", "OSM"];
-  }
-
-  const photos = CATEGORY_PHOTOS[category] || CATEGORY_PHOTOS["Ăn uống"];
-  return {
-    category,
-    subcategories,
-    price,
-    tagList,
-    photo: photos[index % photos.length],
+  const SUBCATEGORY_OPTIONS = {
+    "Ăn uống": ["Cơm sinh viên", "Bún / phở", "Lẩu / nướng"],
+    "Cà phê": ["Trà sữa", "Matcha", "Học nhóm"],
   };
-}
 
-async function queryNominatim({ q, campus, limit = 18, timeoutMs = 4500 }) {
-  const delta = 0.025; // ~2.5km quanh trường
-  const viewbox = [
-    campus.lng - delta,
-    campus.lat + delta,
-    campus.lng + delta,
-    campus.lat - delta,
-  ].join(",");
-
-  const params = new URLSearchParams({
-    q,
-    format: "jsonv2",
-    addressdetails: "1",
-    namedetails: "1",
-    limit: String(limit),
-    bounded: "1",
-    viewbox,
-    countrycodes: "vn",
-  });
-
-  const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), timeoutMs);
-
-  try {
-    const res = await fetch(`https://nominatim.openstreetmap.org/search?${params}`, {
-      signal: controller.signal,
-      headers: { Accept: "application/json" },
-    });
-    if (!res.ok) return [];
-    return await res.json();
-  } catch {
-    return [];
-  } finally {
-    clearTimeout(timer);
-  }
-}
-
-function mapNominatimResults(rawList, campus, categoryOverride = "") {
-  const seen = new Set();
-  return rawList
-    .map((item, idx) => {
-      const lat = Number(item.lat);
-      const lng = Number(item.lon);
-      const title =
-        item.namedetails?.name ||
-        item.name ||
-        (item.display_name || "").split(",")[0]?.trim();
-      if (!title || Number.isNaN(lat) || Number.isNaN(lng)) return null;
-
-      const key = `${title.toLocaleLowerCase("vi")}-${lat.toFixed(3)}-${lng.toFixed(3)}`;
-      if (seen.has(key)) return null;
-      seen.add(key);
-
-      const classified = classifyNominatimItem(item, idx);
-      const category =
-        categoryOverride && categoryOverride !== "Tất cả"
-          ? categoryOverride
-          : classified.category;
-      const addr = item.address || {};
-      const street = [addr.house_number, addr.road, addr.suburb || addr.quarter]
-        .filter(Boolean)
-        .join(", ");
-
-      return {
-        id: `nom-${item.osm_id || idx}`,
-        name: title,
-        category,
-        subcategories: classified.subcategories,
-        distance: calcDistanceKm(campus.lat, campus.lng, lat, lng),
-        price: classified.price,
-        rating: Number((4.2 + ((Number(item.osm_id) || idx) % 8) * 0.1).toFixed(1)),
-        reviews: 35 + ((Number(item.osm_id) || idx) % 240),
-        open: true,
-        hours: "07:30 – 22:30",
-        address: street || item.display_name || `Gần ${campus.name}`,
-        tags: classified.tagList,
-        photo: classified.photo,
-        lat,
-        lng,
-        menu: [
-          ["Món / suất tham khảo", money(classified.price)],
-          ["Combo nhóm sinh viên", money(Math.round(classified.price * 0.9))],
-        ],
-      };
-    })
-    .filter(Boolean)
-    .sort((a, b) => a.distance - b.distance);
-}
-
-// Kéo dữ liệu quán thật miễn phí từ OpenStreetMap Nominatim
-async function fetchFreePlacesAroundCampus(campusIndex) {
-  const campus = CAMPUSES[campusIndex] || CAMPUSES[0];
-  const requestId = ++placeLoadRequestId;
-  const campusId = document.querySelector("#campus-select").value;
-  const categoryMap = {
+  const CATEGORY_API_MAP = {
     "Ăn uống": "food",
     "Cà phê": "cafe",
     "Ăn vặt": "snack",
     "Vui chơi": "recreation",
     "Giải trí": "entertainment",
   };
-  const budgetMap = {
-    under35: "under35",
-    "35to70": "35to70",
-    "70to150": "70to150",
-    over150: "over150",
-  };
-  const sortMap = { near: "nearest", cheap: "cheap", rating: "rating", open: "nearest" };
-  const filters = {
-    campusId: campusId || undefined,
-    category: categoryMap[state.category],
-    subcategory: state.subcategory || undefined,
-    maxDistance: state.distance === "all" ? undefined : state.distance,
-    budgetRange: budgetMap[state.budget],
-    q: state.search.trim() || undefined,
-    sort: sortMap[state.sort] || "nearest",
-    limit: 100,
-  };
-  renderPlaceSkeletons();
 
-  const loadNominatim = async () => {
-    const queries = state.search.trim()
-      ? [state.search.trim()]
-      : state.category === "Cà phê"
-        ? ["cafe", "trà sữa"]
-        : state.category === "Ăn vặt"
-          ? ["bánh mì", "fast food"]
-          : state.category === "Vui chơi"
-            ? ["billiards", "cầu lông"]
-            : state.category === "Giải trí"
-              ? ["cinema", "rạp chiếu phim"]
-              : ["restaurant", "cafe"];
-    const batches = await Promise.all(
-      queries.map((q) => queryNominatim({ q, campus, limit: 18, timeoutMs: 4500 }))
-    );
-    return mapNominatimResults(batches.flat(), campus, state.category);
+  const API_CATEGORY_MAP = {
+    food: "Ăn uống",
+    cafe: "Cà phê",
+    snack: "Ăn vặt",
+    recreation: "Vui chơi",
+    entertainment: "Giải trí",
   };
 
-  if (!campusId) {
+  function isFiniteNumber(value) {
+    return typeof value === "number" && Number.isFinite(value);
+  }
+
+  function parseNullableNumber(value) {
+    if (value === null || value === undefined || value === "") return null;
+    const num = Number(value);
+    return Number.isFinite(num) ? num : null;
+  }
+
+  function parseNullableText(value) {
+    if (typeof value !== "string") return null;
+    const trimmed = value.trim();
+    return trimmed.length ? trimmed : null;
+  }
+
+  function categoryFromApi(category) {
+    return API_CATEGORY_MAP[category] || category || "Ăn uống";
+  }
+
+  function isApprovedPlace(place) {
+    if (!place || typeof place !== "object") return false;
+    const status = parseNullableText(place.moderationStatus ?? place.moderation_status);
+    return status === null || status === "approved";
+  }
+
+  function escapeHtml(value) {
+    return String(value ?? "").replace(/[&<>"']/g, (character) => ({
+      "&": "&amp;",
+      "<": "&lt;",
+      ">": "&gt;",
+      '"': "&quot;",
+      "'": "&#39;",
+    })[character]);
+  }
+
+  function sanitizeImageUrl(url) {
+    const text = parseNullableText(url);
+    if (!text) return null;
+    if (/^(https?:\/\/|\/)/i.test(text)) {
+      return text.replace(/["'()\\\r\n]/g, (ch) => encodeURIComponent(ch));
+    }
+    return null;
+  }
+
+  function createIllustrativePlaceholderSvg(category) {
+    const palettes = {
+      "Ăn uống": { bg: "#eef5ea", accent: "#2f7042", icon: "♨" },
+      "Cà phê": { bg: "#f6f0e8", accent: "#7c5636", icon: "☕" },
+      "Ăn vặt": { bg: "#fdf3e7", accent: "#c76c34", icon: "♧" },
+      "Vui chơi": { bg: "#edf2f7", accent: "#39618a", icon: "◉" },
+      "Giải trí": { bg: "#f3eef7", accent: "#6d4b8c", icon: "♫" },
+    };
+    const theme = palettes[category] || palettes["Ăn uống"];
+    const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 220"><rect width="400" height="220" fill="${theme.bg}"/><circle cx="200" cy="96" r="34" fill="#ffffff" opacity="0.9"/><text x="200" y="109" text-anchor="middle" font-size="30" fill="${theme.accent}" font-family="sans-serif">${theme.icon}</text><text x="200" y="156" text-anchor="middle" font-size="14" font-weight="600" fill="${theme.accent}" font-family="sans-serif">Ảnh minh họa · UniGo</text></svg>`;
+    return `data:image/svg+xml;charset=UTF-8,${encodeURIComponent(svg)}`;
+  }
+
+  function money(amount) {
+    const safe = isFiniteNumber(amount) ? amount : 0;
+    return `${new Intl.NumberFormat("vi-VN").format(Math.round(safe))}đ`;
+  }
+
+  function formatPrice(price) {
+    if (!isFiniteNumber(price)) return "Chưa cập nhật";
+    return `~${money(price)}`;
+  }
+
+  function formatDistance(distance) {
+    if (!isFiniteNumber(distance)) return "Chưa cập nhật";
+    return distance < 1 ? `${Math.round(distance * 1000)} m` : `${Number(distance.toFixed(2))} km`;
+  }
+
+  function formatRating(rating) {
+    if (!isFiniteNumber(rating)) return "Chưa cập nhật";
+    return Number(rating).toFixed(1);
+  }
+
+  function formatReviews(reviewsCount) {
+    if (!isFiniteNumber(reviewsCount)) return "Chưa cập nhật";
+    return `${Math.trunc(reviewsCount)} đánh giá`;
+  }
+
+  function formatOpenStatus(open) {
+    if (open === true) {
+      return {
+        label: "Đang mở",
+        modalLabel: "● Đang mở cửa",
+        className: "open",
+        color: "#4a8a50",
+      };
+    }
+    if (open === false) {
+      return {
+        label: "Đóng cửa",
+        modalLabel: "● Đóng cửa",
+        className: "closed",
+        color: "#ca745c",
+      };
+    }
+    return {
+      label: "Chưa cập nhật",
+      modalLabel: "Chưa cập nhật",
+      className: "unknown",
+      color: "#858d82",
+    };
+  }
+
+  function formatHours(hours) {
+    return parseNullableText(hours) || "Chưa cập nhật";
+  }
+
+  function formatAddress(address) {
+    return parseNullableText(address) || "Chưa cập nhật";
+  }
+
+  function formatTimestamp(timestampMs) {
+    if (!isFiniteNumber(timestampMs)) return "";
     try {
-      const nominatim = await loadNominatim();
-      if (requestId !== placeLoadRequestId) return;
-      places = [...(campusIndex === 0 ? fallbackPlaces : []), ...nominatim];
-      activeApiPlaceIds.clear();
-      renderPlaces();
-      showToast("Trường này chưa có trong database — đang dùng dữ liệu bản đồ công khai.");
-    } catch (error) {
-      if (requestId !== placeLoadRequestId) return;
-      places = campusIndex === 0 ? [...fallbackPlaces] : [];
-      renderPlaces();
-      showToast(error.message || "Không thể tải dữ liệu địa điểm");
-    }
-    return;
-  }
-
-  try {
-    const result = await apiClient.loadPlaces(filters, {
-      fallbackPlaces: campusIndex === 0 ? fallbackPlaces : [],
-      loadNominatim,
-    });
-    if (requestId !== placeLoadRequestId) return;
-    places = result.places;
-    for (const place of result.places) {
-      if (place._source === "api") activeApiPlaceIds.add(String(place.id));
-    }
-    renderPlaces();
-    if (result.source === "nominatim") {
-      showToast(`Nominatim đã lưu ${result.places.length} địa điểm vào bộ nhớ đệm ✦`);
-    }
-  } catch (error) {
-    if (requestId !== placeLoadRequestId) return;
-    places = campusIndex === 0 ? [...fallbackPlaces] : [];
-    activeApiPlaceIds.clear();
-    renderPlaces();
-    showToast(error.message || "Không thể tải dữ liệu địa điểm");
-  }
-}
-
-function normalizeCampusText(value) {
-  return String(value || "")
-    .replace(/[Đđ]/g, (letter) => letter === "Đ" ? "D" : "d")
-    .normalize("NFD")
-    .replace(/[\u0300-\u036f]/g, "")
-    .toLowerCase()
-    .replace(/\bdh\b/g, "dai hoc")
-    .replace(/[^a-z0-9]+/g, " ")
-    .trim();
-}
-
-async function configureCampuses() {
-  const campuses = await apiClient.listCampuses();
-  const select = document.querySelector("#campus-select");
-  for (const option of select.options) {
-    const key = option.dataset.campusKey;
-    const campus = campuses.find((item) => {
-      const slug = String(item.slug || "").toLowerCase();
-      const name = normalizeCampusText(item.name);
-      if (key === "utt") return slug.includes("utt") || name.includes("giao thong van tai");
-      if (key === "bach-khoa") return slug.includes("bach-khoa") || name.includes("bach khoa");
-      if (key === "neu") return slug === "neu" || name.includes("kinh te quoc dan");
-      if (key === "thuong-mai") return slug.includes("thuong-mai") || name.includes("thuong mai");
-      return false;
-    });
-    if (!campus) {
-      option.value = "";
-      continue;
-    }
-    option.value = String(campus.id);
-    const index = [...select.options].indexOf(option);
-    if (CAMPUSES[index] && campus.latitude !== null && campus.longitude !== null) {
-      CAMPUSES[index].lat = Number(campus.latitude);
-      CAMPUSES[index].lng = Number(campus.longitude);
+      return new Intl.DateTimeFormat("vi-VN", {
+        hour: "2-digit",
+        minute: "2-digit",
+        day: "2-digit",
+        month: "2-digit",
+        year: "numeric",
+      }).format(new Date(timestampMs));
+    } catch {
+      return new Date(timestampMs).toLocaleString();
     }
   }
-}
 
-function visiblePlaces() {
-  const query = state.search.trim().toLocaleLowerCase("vi");
-  return places
-    .filter((place) => {
-      const matchesCategory = state.category === "Tất cả" || place.category === state.category;
-      const matchesSubcategory = !state.subcategory || place.subcategories?.includes(state.subcategory);
-      const matchesDistance = state.distance === "all" || place.distance <= Number(state.distance);
-      const matchesSearch =
-        !query ||
-        [place.name, place.category, place.address, ...(place.tags || [])]
-          .join(" ")
-          .toLocaleLowerCase("vi")
-          .includes(query);
+  function hasValidCoords(entity) {
+    if (!entity || typeof entity !== "object") return false;
+    const lat = parseNullableNumber(entity.lat ?? entity.latitude);
+    const lng = parseNullableNumber(entity.lng ?? entity.longitude);
+    if (lat === null || lng === null) return false;
+    if (lat < -90 || lat > 90 || lng < -180 || lng > 180) return false;
+    return true;
+  }
+
+  function buildMapsUrl(place) {
+    if (hasValidCoords(place)) {
+      const lat = parseNullableNumber(place.lat ?? place.latitude);
+      const lng = parseNullableNumber(place.lng ?? place.longitude);
+      return `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(`${lat},${lng}`)}`;
+    }
+    const queryParts = [parseNullableText(place?.name), parseNullableText(place?.address)].filter(Boolean);
+    const query = queryParts.join(" ") || "Hà Nội";
+    return `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(query)}`;
+  }
+
+  function budgetMatches(price, filter) {
+    if (!filter) return true;
+    if (!isFiniteNumber(price)) return false;
+    if (filter === "under35") return price < 35000;
+    if (filter === "35to70") return price >= 35000 && price <= 70000;
+    if (filter === "70to150") return price > 70000 && price <= 150000;
+    if (filter === "over150") return price > 150000;
+    return true;
+  }
+
+  function distanceMatches(distance, filter) {
+    if (!filter || filter === "all") return true;
+    if (!isFiniteNumber(distance)) return false;
+    const limit = Number(filter);
+    return Number.isFinite(limit) ? distance <= limit : true;
+  }
+
+  function compareNullableAsc(a, b) {
+    const aValid = isFiniteNumber(a);
+    const bValid = isFiniteNumber(b);
+    if (aValid && bValid) return a - b;
+    if (aValid) return -1;
+    if (bValid) return 1;
+    return 0;
+  }
+
+  function compareNullableDesc(a, b) {
+    const aValid = isFiniteNumber(a);
+    const bValid = isFiniteNumber(b);
+    if (aValid && bValid) return b - a;
+    if (aValid) return -1;
+    if (bValid) return 1;
+    return 0;
+  }
+
+  function comparePlaces(a, b, sort) {
+    if (sort === "cheap") {
       return (
-        matchesCategory &&
-        matchesSubcategory &&
-        matchesDistance &&
-        budgetMatches(place.price, state.budget) &&
-        matchesSearch
+        compareNullableAsc(a.price, b.price) ||
+        compareNullableAsc(a.distance, b.distance) ||
+        String(a.id).localeCompare(String(b.id))
       );
-    })
-    .sort((a, b) => {
-      if (state.sort === "cheap") return a.price - b.price;
-      if (state.sort === "rating") return b.rating - a.rating;
-      if (state.sort === "open") return Number(b.open) - Number(a.open) || a.distance - b.distance;
-      return a.distance - b.distance;
-    });
-}
+    }
+    if (sort === "rating") {
+      return (
+        compareNullableDesc(a.rating, b.rating) ||
+        compareNullableAsc(a.distance, b.distance) ||
+        String(a.id).localeCompare(String(b.id))
+      );
+    }
+    return (
+      compareNullableAsc(a.distance, b.distance) ||
+      String(a.id).localeCompare(String(b.id))
+    );
+  }
 
-function renderPlaces() {
-  clearTimeout(placesRenderTimer);
-  placesRenderTimer = undefined;
-  const results = visiblePlaces();
-  grid.setAttribute("aria-busy", "false");
-  document.querySelector("#result-count").textContent = `${results.length} địa điểm`;
-  document.querySelector("#empty-state").hidden = results.length > 0;
-  document.querySelector("#load-more").hidden = results.length === 0;
-  grid.innerHTML = results
-    .map(
-      (place) => `
+  function filterAndSortPlaces(placeList, criteria) {
+    const query = String(criteria.search || "").trim().toLocaleLowerCase("vi");
+    return (placeList || [])
+      .filter((place) => {
+        if (!isApprovedPlace(place)) return false;
+        const matchesCategory = !criteria.category || criteria.category === "Tất cả" || place.category === criteria.category;
+        const matchesSubcategory = !criteria.subcategory || place.subcategories?.includes(criteria.subcategory);
+        const matchesDistance = distanceMatches(place.distance, criteria.distance);
+        const matchesBudget = budgetMatches(place.price, criteria.budget);
+        const matchesOpen = criteria.sort !== "open" || place.open === true;
+        const matchesSearch =
+          !query ||
+          [place.name, place.category, place.address || "", ...(place.tags || [])]
+            .join(" ")
+            .toLocaleLowerCase("vi")
+            .includes(query);
+        return (
+          matchesCategory &&
+          matchesSubcategory &&
+          matchesDistance &&
+          matchesBudget &&
+          matchesOpen &&
+          matchesSearch
+        );
+      })
+      .sort((a, b) => comparePlaces(a, b, criteria.sort || "near"));
+  }
+
+  function normalizeCampusText(value) {
+    return String(value || "")
+      .replace(/[Đđ]/g, (letter) => (letter === "Đ" ? "D" : "d"))
+      .normalize("NFD")
+      .replace(/[\u0300-\u036f]/g, "")
+      .toLowerCase()
+      .replace(/\bdh\b/g, "dai hoc")
+      .replace(/[^a-z0-9]+/g, " ")
+      .trim();
+  }
+
+  class CampusDirectory {
+    constructor(metadata = CAMPUS_METADATA) {
+      this.metadata = metadata.map((item) => ({ ...item }));
+      this.bySlug = new Map();
+      this.slugById = new Map();
+      this.loaded = false;
+      this.loadError = null;
+      this.resetToMetadata();
+    }
+
+    resetToMetadata() {
+      this.bySlug.clear();
+      this.slugById.clear();
+      for (const meta of this.metadata) {
+        this.bySlug.set(meta.slug, {
+          slug: meta.slug,
+          id: null,
+          name: meta.name,
+          short: meta.short,
+          navLabel: meta.navLabel,
+          address: null,
+          lat: null,
+          lng: null,
+        });
+      }
+    }
+
+    matchMetadataSlug(apiCampus) {
+      const apiSlug = String(apiCampus?.slug || "").trim().toLowerCase();
+      if (apiSlug) {
+        const exact = this.metadata.find((meta) => meta.slug === apiSlug);
+        if (exact) return exact.slug;
+      }
+      const normalizedName = normalizeCampusText(apiCampus?.name);
+      for (const meta of this.metadata) {
+        if (meta.aliases?.some((alias) => apiSlug === alias || normalizedName.includes(alias))) {
+          return meta.slug;
+        }
+      }
+      return apiSlug || null;
+    }
+
+    applyApiCampuses(apiCampuses) {
+      this.resetToMetadata();
+      const list = Array.isArray(apiCampuses) ? apiCampuses : [];
+      for (const item of list) {
+        if (!item || item.id === undefined || item.id === null) continue;
+        const id = String(item.id);
+        const matchedSlug = this.matchMetadataSlug(item);
+        if (!matchedSlug) continue;
+        const existing = this.bySlug.get(matchedSlug);
+        const lat = parseNullableNumber(item.latitude ?? item.lat);
+        const lng = parseNullableNumber(item.longitude ?? item.lng);
+        const record = {
+          slug: matchedSlug,
+          id,
+          name: parseNullableText(item.name) || existing?.name || matchedSlug,
+          short: existing?.short || (parseNullableText(item.name) || matchedSlug).toUpperCase(),
+          navLabel: existing?.navLabel || parseNullableText(item.name) || matchedSlug,
+          address: parseNullableText(item.address),
+          lat,
+          lng,
+        };
+        this.bySlug.set(matchedSlug, record);
+        this.slugById.set(id, matchedSlug);
+      }
+      this.loaded = this.slugById.size > 0;
+      this.loadError = null;
+      return this.list();
+    }
+
+    markLoadFailed(error) {
+      this.resetToMetadata();
+      this.loaded = false;
+      this.loadError = error || new Error("Không thể tải danh sách trường.");
+    }
+
+    getBySlug(slug) {
+      return this.bySlug.get(slug) || this.bySlug.get(DEFAULT_CAMPUS_SLUG) || null;
+    }
+
+    getIdBySlug(slug) {
+      const entry = this.bySlug.get(slug);
+      return entry && entry.id !== null ? String(entry.id) : null;
+    }
+
+    getSlugById(id) {
+      if (id === undefined || id === null) return null;
+      return this.slugById.get(String(id)) || null;
+    }
+
+    list() {
+      return [...this.bySlug.values()];
+    }
+  }
+
+  function createPlanPlaceSnapshot(place, estimatedPriceOverride = undefined) {
+    const price = parseNullableNumber(place.price ?? place.avgPrice);
+    const estimatedPrice =
+      estimatedPriceOverride !== undefined
+        ? parseNullableNumber(estimatedPriceOverride)
+        : parseNullableNumber(place.estimatedPricePerPerson ?? price);
+    return {
+      id: String(place.id),
+      campusId: place.campusId !== undefined && place.campusId !== null ? String(place.campusId) : null,
+      name: parseNullableText(place.name ?? place.placeName) || `Địa điểm #${place.id}`,
+      category: categoryFromApi(place.category),
+      address: parseNullableText(place.address),
+      photoUrl: parseNullableText(place.photoUrl ?? place.photo),
+      price,
+      avgPrice: price,
+      estimatedPricePerPerson: estimatedPrice,
+      distance: parseNullableNumber(place.distance ?? place.distanceKm),
+      rating: parseNullableNumber(place.rating),
+      reviews: parseNullableNumber(place.reviewsCount ?? place.reviews),
+      reviewsCount: parseNullableNumber(place.reviewsCount ?? place.reviews),
+      open: typeof place.open === "boolean" ? place.open : (typeof place.isOpen === "boolean" ? place.isOpen : null),
+      isOpen: typeof place.open === "boolean" ? place.open : (typeof place.isOpen === "boolean" ? place.isOpen : null),
+      hours: parseNullableText(place.openingHours ?? place.hours),
+      openingHours: parseNullableText(place.openingHours ?? place.hours),
+      lat: parseNullableNumber(place.lat ?? place.latitude),
+      lng: parseNullableNumber(place.lng ?? place.longitude),
+      sourceType: parseNullableText(place.sourceType ?? place.source_type),
+      moderationStatus: parseNullableText(place.moderationStatus ?? place.moderation_status),
+      menu: Array.isArray(place.menu) ? place.menu : [],
+      _source: place._source || "api",
+    };
+  }
+
+  function createEmptyCampusPlan(campusSlug) {
+    return {
+      campusSlug,
+      planId: null,
+      title: "Kèo đi chơi",
+      people: DEFAULT_PEOPLE,
+      target: DEFAULT_TARGET,
+      transportPerPerson: DEFAULT_TRANSPORT,
+      selectedIds: [],
+      selectedPlacesById: new Map(),
+      dirty: false,
+      syncError: null,
+      explicitClear: false,
+      serverItemCount: 0,
+    };
+  }
+
+  class PlannerStore {
+    constructor() {
+      this.plansByCampus = new Map();
+    }
+
+    getPlan(campusSlug) {
+      const slug = campusSlug || DEFAULT_CAMPUS_SLUG;
+      if (!this.plansByCampus.has(slug)) {
+        this.plansByCampus.set(slug, createEmptyCampusPlan(slug));
+      }
+      return this.plansByCampus.get(slug);
+    }
+
+    resetAll() {
+      this.plansByCampus.clear();
+    }
+
+    addPlace(campusSlug, place) {
+      if (!place || !isApprovedPlace(place)) return false;
+      const plan = this.getPlan(campusSlug);
+      const id = String(place.id);
+      const existing = plan.selectedPlacesById.get(id);
+      const snapshot = createPlanPlaceSnapshot(
+        place,
+        existing ? existing.estimatedPricePerPerson : undefined,
+      );
+      plan.selectedPlacesById.set(id, snapshot);
+      if (!plan.selectedIds.includes(id)) {
+        plan.selectedIds.push(id);
+      }
+      plan.explicitClear = false;
+      plan.dirty = true;
+      plan.syncError = null;
+      return true;
+    }
+
+    removePlace(campusSlug, placeId) {
+      const plan = this.getPlan(campusSlug);
+      const id = String(placeId);
+      const index = plan.selectedIds.indexOf(id);
+      if (index === -1) return false;
+      plan.selectedIds.splice(index, 1);
+      plan.selectedPlacesById.delete(id);
+      if (plan.selectedIds.length === 0) {
+        plan.explicitClear = true;
+      }
+      plan.dirty = true;
+      plan.syncError = null;
+      return true;
+    }
+
+    clearPlan(campusSlug) {
+      const plan = this.getPlan(campusSlug);
+      if (!plan.selectedIds.length) return false;
+      plan.selectedIds = [];
+      plan.selectedPlacesById.clear();
+      plan.explicitClear = true;
+      plan.dirty = true;
+      plan.syncError = null;
+      return true;
+    }
+
+    setPeople(campusSlug, people) {
+      const plan = this.getPlan(campusSlug);
+      const clamped = Math.max(1, Math.min(20, Math.trunc(Number(people) || DEFAULT_PEOPLE)));
+      if (plan.people === clamped) return false;
+      plan.people = clamped;
+      plan.dirty = true;
+      plan.syncError = null;
+      return true;
+    }
+
+    setTarget(campusSlug, target) {
+      const plan = this.getPlan(campusSlug);
+      const next = Math.max(50000, Math.min(500000, Number(target) || DEFAULT_TARGET));
+      if (plan.target === next) return false;
+      plan.target = next;
+      plan.dirty = true;
+      plan.syncError = null;
+      return true;
+    }
+
+    hasSelected(campusSlug, placeId) {
+      return this.getPlan(campusSlug).selectedIds.includes(String(placeId));
+    }
+
+    getPlanPlaceById(campusSlug, placeId) {
+      return this.getPlan(campusSlug).selectedPlacesById.get(String(placeId)) || null;
+    }
+
+    getChosenPlaces(campusSlug, livePlaces = []) {
+      const plan = this.getPlan(campusSlug);
+      const liveMap = new Map((livePlaces || []).map((p) => [String(p.id), p]));
+      return plan.selectedIds
+        .map((id) => {
+          const snapshot = plan.selectedPlacesById.get(id);
+          if (!snapshot) return null;
+          const live = liveMap.get(id);
+          if (!live) return snapshot;
+          // Refresh display metadata from latest live place while preserving per-plan price snapshot!
+          return {
+            ...live,
+            estimatedPricePerPerson: isFiniteNumber(snapshot.estimatedPricePerPerson)
+              ? snapshot.estimatedPricePerPerson
+              : live.price,
+          };
+        })
+        .filter(Boolean);
+    }
+
+    calculateSummary(campusSlug, livePlaces = []) {
+      const plan = this.getPlan(campusSlug);
+      const chosen = this.getChosenPlaces(campusSlug, livePlaces);
+      let meal = 0;
+      let unknownPriceCount = 0;
+      for (const place of chosen) {
+        const unitPrice = parseNullableNumber(place.estimatedPricePerPerson ?? place.price);
+        if (unitPrice === null) {
+          unknownPriceCount += 1;
+        } else {
+          meal += unitPrice * plan.people;
+        }
+      }
+      const travel = chosen.length ? plan.transportPerPerson * plan.people : 0;
+      const total = meal + travel;
+      const perPerson = plan.people ? Math.ceil(total / plan.people) : 0;
+      const budgetPercent = plan.target ? Math.min(100, Math.round((perPerson / plan.target) * 100)) : 0;
+      const overBudget = chosen.length > 0 && perPerson > plan.target;
+      return {
+        plan,
+        chosen,
+        meal,
+        travel,
+        total,
+        perPerson,
+        budgetPercent,
+        overBudget,
+        unknownPriceCount,
+      };
+    }
+
+    buildSyncPayload(campusSlug, campusId) {
+      if (!campusId) {
+        return { ok: false, reason: "missing_campus_id" };
+      }
+      const plan = this.getPlan(campusSlug);
+      const unresolvedIds = [];
+      const items = [];
+
+      for (const id of plan.selectedIds) {
+        const entry = plan.selectedPlacesById.get(id);
+        if (!entry || !isApprovedPlace(entry)) {
+          unresolvedIds.push(id);
+          continue;
+        }
+        const item = { placeId: String(entry.id) };
+        const est = parseNullableNumber(entry.estimatedPricePerPerson ?? entry.price);
+        if (est !== null) {
+          item.estimatedPricePerPerson = est;
+        }
+        items.push(item);
+      }
+
+      if (unresolvedIds.length > 0) {
+        return { ok: false, reason: "unresolved_items", unresolvedIds };
+      }
+
+      if (items.length === 0 && !plan.explicitClear && plan.serverItemCount > 0) {
+        return { ok: false, reason: "prevented_unintentional_clear" };
+      }
+
+      const payload = {
+        campusId: String(campusId),
+        title: plan.title || "Kèo đi chơi",
+        peopleCount: plan.people,
+        targetBudgetPerPerson: plan.target,
+        transportCostPerPerson: plan.transportPerPerson,
+      };
+
+      if (items.length > 0 || plan.explicitClear || !plan.planId || plan.serverItemCount === 0) {
+        payload.items = items;
+      }
+
+      return {
+        ok: true,
+        planId: plan.planId,
+        payload,
+      };
+    }
+
+    hydrateFromServerPlans(serverPlans, campusDirectory) {
+      this.resetAll();
+      const list = Array.isArray(serverPlans) ? serverPlans : [];
+      let latestCampusSlug = null;
+
+      for (const serverPlan of list) {
+        if (!serverPlan || serverPlan.campusId === undefined || serverPlan.campusId === null) continue;
+        const slug = campusDirectory.getSlugById(String(serverPlan.campusId));
+        if (!slug) continue;
+        // listUserPlans is ordered newest first; keep the newest plan per campus.
+        if (this.plansByCampus.has(slug)) continue;
+        if (!latestCampusSlug) latestCampusSlug = slug;
+
+        const planState = createEmptyCampusPlan(slug);
+        planState.planId = String(serverPlan.id);
+        planState.title = parseNullableText(serverPlan.title) || "Kèo đi chơi";
+        planState.people = parseNullableNumber(serverPlan.peopleCount) ?? DEFAULT_PEOPLE;
+        planState.target = parseNullableNumber(serverPlan.targetBudgetPerPerson) ?? DEFAULT_TARGET;
+        const serverTransport = parseNullableNumber(serverPlan.transportCostPerPerson);
+        planState.transportPerPerson = serverTransport !== null ? serverTransport : DEFAULT_TRANSPORT;
+
+        const serverItems = Array.isArray(serverPlan.items) ? serverPlan.items : [];
+        for (const item of serverItems) {
+          const id = String(item.placeId);
+          const estimatedPrice = parseNullableNumber(item.estimatedPricePerPerson);
+          const avgPrice = parseNullableNumber(item.avgPrice);
+          const resolvedPrice = estimatedPrice !== null ? estimatedPrice : avgPrice;
+          const snapshot = createPlanPlaceSnapshot(
+            {
+              id,
+              campusId: String(serverPlan.campusId),
+              name: item.placeName,
+              category: item.category,
+              address: item.address,
+              photoUrl: item.photoUrl ?? item.photo ?? null,
+              price: resolvedPrice,
+              avgPrice,
+              distance: null,
+              rating: null,
+              reviewsCount: null,
+              open: null,
+              hours: null,
+              lat: null,
+              lng: null,
+              sourceType: item.sourceType ?? null,
+              _source: "api",
+            },
+            estimatedPrice,
+          );
+          if (!planState.selectedIds.includes(id)) {
+            planState.selectedIds.push(id);
+          }
+          planState.selectedPlacesById.set(id, snapshot);
+        }
+        planState.serverItemCount = planState.selectedIds.length;
+        planState.dirty = false;
+        planState.syncError = null;
+        planState.explicitClear = false;
+        this.plansByCampus.set(slug, planState);
+      }
+
+      return { latestCampusSlug };
+    }
+
+    toGuestSnapshot(activeCampusSlug, favorites) {
+      const serializedPlans = {};
+      for (const [slug, plan] of this.plansByCampus.entries()) {
+        serializedPlans[slug] = {
+          people: plan.people,
+          target: plan.target,
+          transportPerPerson: plan.transportPerPerson,
+          selectedIds: [...plan.selectedIds],
+          selectedPlaces: plan.selectedIds
+            .map((id) => plan.selectedPlacesById.get(id))
+            .filter(Boolean),
+        };
+      }
+      return {
+        version: 2,
+        activeCampusSlug,
+        favorites: [...favorites],
+        plansByCampus: serializedPlans,
+      };
+    }
+
+    loadGuestSnapshot(raw) {
+      this.resetAll();
+      if (!raw || typeof raw !== "object") {
+        return { activeCampusSlug: DEFAULT_CAMPUS_SLUG, favorites: new Set() };
+      }
+      const favorites = new Set(Array.isArray(raw.favorites) ? raw.favorites.map(String) : []);
+      if (raw.version === 2 && raw.plansByCampus && typeof raw.plansByCampus === "object") {
+        for (const [slug, savedPlan] of Object.entries(raw.plansByCampus)) {
+          if (!savedPlan || typeof savedPlan !== "object") continue;
+          const plan = createEmptyCampusPlan(slug);
+          plan.people = parseNullableNumber(savedPlan.people) ?? DEFAULT_PEOPLE;
+          plan.target = parseNullableNumber(savedPlan.target) ?? DEFAULT_TARGET;
+          const transport = parseNullableNumber(savedPlan.transportPerPerson);
+          plan.transportPerPerson = transport !== null ? transport : DEFAULT_TRANSPORT;
+          const savedPlaces = Array.isArray(savedPlan.selectedPlaces) ? savedPlan.selectedPlaces : [];
+          for (const entry of savedPlaces) {
+            if (!entry || entry.id === undefined || entry.id === null) continue;
+            const snapshot = createPlanPlaceSnapshot(entry);
+            plan.selectedPlacesById.set(snapshot.id, snapshot);
+          }
+          const ids = Array.isArray(savedPlan.selectedIds) ? savedPlan.selectedIds.map(String) : [];
+          for (const id of ids) {
+            if (plan.selectedPlacesById.has(id) && !plan.selectedIds.includes(id)) {
+              plan.selectedIds.push(id);
+            }
+          }
+          this.plansByCampus.set(slug, plan);
+        }
+        return {
+          activeCampusSlug: parseNullableText(raw.activeCampusSlug) || DEFAULT_CAMPUS_SLUG,
+          favorites,
+        };
+      }
+
+      // Legacy v1 guest state: keep people/target/favorites safely without unresolvable fake IDs.
+      const defaultPlan = this.getPlan(DEFAULT_CAMPUS_SLUG);
+      defaultPlan.people = parseNullableNumber(raw.people) ?? DEFAULT_PEOPLE;
+      defaultPlan.target = parseNullableNumber(raw.target) ?? DEFAULT_TARGET;
+      return { activeCampusSlug: DEFAULT_CAMPUS_SLUG, favorites };
+    }
+  }
+
+  class PlanSyncCoordinator {
+    constructor({
+      apiClient,
+      plannerStore,
+      campusDirectory,
+      debounceMs = SYNC_DEBOUNCE_MS,
+      onSyncStateChange = () => {},
+      onSyncError = () => {},
+    }) {
+      this.apiClient = apiClient;
+      this.plannerStore = plannerStore;
+      this.campusDirectory = campusDirectory;
+      this.debounceMs = debounceMs;
+      this.onSyncStateChange = onSyncStateChange;
+      this.onSyncError = onSyncError;
+
+      this.sessionVersion = 0;
+      this.currentUserId = null;
+      this.campusesReady = false;
+      this.accountReady = false;
+      this.debounceTimer = null;
+      this.inflightByKey = new Map();
+      this.queuedByKey = new Map();
+    }
+
+    setReadiness({ campusesReady, accountReady } = {}) {
+      if (campusesReady !== undefined) this.campusesReady = Boolean(campusesReady);
+      if (accountReady !== undefined) this.accountReady = Boolean(accountReady);
+    }
+
+    canAutoSync() {
+      return Boolean(
+        this.campusesReady &&
+        this.accountReady &&
+        this.apiClient.isAuthenticated &&
+        this.currentUserId !== null
+      );
+    }
+
+    cancelPending() {
+      if (this.debounceTimer !== null) {
+        clearTimeout(this.debounceTimer);
+        this.debounceTimer = null;
+      }
+    }
+
+    bumpSession(user) {
+      this.cancelPending();
+      this.sessionVersion += 1;
+      this.currentUserId = user && user.id !== undefined && user.id !== null ? String(user.id) : null;
+      this.queuedByKey.clear();
+      if (!this.currentUserId) {
+        this.accountReady = true;
+      } else {
+        this.accountReady = false;
+      }
+      return this.sessionVersion;
+    }
+
+    onCampusSwitch() {
+      this.cancelPending();
+    }
+
+    scheduleSync(campusSlug) {
+      if (!this.canAutoSync()) return false;
+      this.cancelPending();
+      const capturedVersion = this.sessionVersion;
+      const capturedUserId = this.currentUserId;
+      this.debounceTimer = setTimeout(() => {
+        this.debounceTimer = null;
+        if (capturedVersion !== this.sessionVersion || capturedUserId !== this.currentUserId) {
+          return;
+        }
+        this.syncNow(campusSlug, { expectedVersion: capturedVersion, expectedUserId: capturedUserId });
+      }, this.debounceMs);
+      return true;
+    }
+
+    async syncNow(campusSlug, { expectedVersion = this.sessionVersion, expectedUserId = this.currentUserId } = {}) {
+      if (!this.canAutoSync()) return { skipped: true, reason: "not_ready" };
+      if (expectedVersion !== this.sessionVersion || expectedUserId !== this.currentUserId) {
+        return { skipped: true, reason: "stale_session" };
+      }
+
+      const campusId = this.campusDirectory.getIdBySlug(campusSlug);
+      if (!campusId) {
+        const plan = this.plannerStore.getPlan(campusSlug);
+        plan.dirty = true;
+        plan.syncError = "Chưa tải được mã trường từ máy chủ nên chưa thể đồng bộ dự toán.";
+        this.onSyncStateChange(campusSlug);
+        return { skipped: true, reason: "missing_campus_id" };
+      }
+
+      const built = this.plannerStore.buildSyncPayload(campusSlug, campusId);
+      if (!built.ok) {
+        if (built.reason === "unresolved_items") {
+          const plan = this.plannerStore.getPlan(campusSlug);
+          plan.dirty = true;
+          plan.syncError = "Không thể đồng bộ vì một số địa điểm chưa tải đủ thông tin.";
+          this.onSyncStateChange(campusSlug);
+        }
+        return { skipped: true, reason: built.reason };
+      }
+
+      const key = `${expectedUserId}:${campusId}`;
+      if (this.inflightByKey.has(key)) {
+        this.queuedByKey.set(key, {
+          campusSlug,
+          expectedVersion,
+          expectedUserId,
+        });
+        return this.inflightByKey.get(key);
+      }
+
+      const runPromise = this._executeSerializedSync(key, campusSlug, campusId, expectedVersion, expectedUserId);
+      this.inflightByKey.set(key, runPromise);
+      try {
+        return await runPromise;
+      } finally {
+        if (this.inflightByKey.get(key) === runPromise) {
+          this.inflightByKey.delete(key);
+        }
+      }
+    }
+
+    async _executeSerializedSync(key, campusSlug, campusId, expectedVersion, expectedUserId) {
+      let lastResult = null;
+      let activeSlug = campusSlug;
+
+      while (true) {
+        if (expectedVersion !== this.sessionVersion || expectedUserId !== this.currentUserId) {
+          this.queuedByKey.delete(key);
+          return { skipped: true, reason: "stale_session" };
+        }
+
+        const built = this.plannerStore.buildSyncPayload(activeSlug, campusId);
+        if (!built.ok) {
+          this.queuedByKey.delete(key);
+          return { skipped: true, reason: built.reason };
+        }
+
+        const plan = this.plannerStore.getPlan(activeSlug);
+        try {
+          const response = built.planId
+            ? await this.apiClient.updatePlan(built.planId, built.payload)
+            : await this.apiClient.createPlan(built.payload);
+
+          if (expectedVersion !== this.sessionVersion || expectedUserId !== this.currentUserId) {
+            this.queuedByKey.delete(key);
+            return { skipped: true, reason: "stale_response_discarded" };
+          }
+
+          if (response?.data?.id !== undefined && response?.data?.id !== null) {
+            plan.planId = String(response.data.id);
+          }
+          if (Array.isArray(built.payload.items)) {
+            plan.serverItemCount = built.payload.items.length;
+          }
+          lastResult = { ok: true, planId: plan.planId, response };
+
+          const queued = this.queuedByKey.get(key);
+          if (queued && queued.expectedVersion === this.sessionVersion && queued.expectedUserId === this.currentUserId) {
+            this.queuedByKey.delete(key);
+            activeSlug = queued.campusSlug;
+            continue;
+          }
+
+          plan.dirty = false;
+          plan.syncError = null;
+          plan.explicitClear = false;
+          this.onSyncStateChange(activeSlug);
+          return lastResult;
+        } catch (error) {
+          this.queuedByKey.delete(key);
+          if (expectedVersion !== this.sessionVersion || expectedUserId !== this.currentUserId) {
+            return { skipped: true, reason: "stale_error_discarded" };
+          }
+          plan.dirty = true;
+          plan.syncError = error?.message || "Không thể đồng bộ dự toán. Vui lòng thử lưu lại.";
+          this.onSyncStateChange(activeSlug);
+          this.onSyncError(error, activeSlug);
+          return { ok: false, error };
+        }
+      }
+    }
+  }
+
+  root.UNIGO_APP_INTERNALS = {
+    STORAGE_KEY,
+    DEFAULT_CAMPUS_SLUG,
+    SYNC_DEBOUNCE_MS,
+    CAMPUS_METADATA,
+    isFiniteNumber,
+    parseNullableNumber,
+    parseNullableText,
+    categoryFromApi,
+    isApprovedPlace,
+    escapeHtml,
+    sanitizeImageUrl,
+    createIllustrativePlaceholderSvg,
+    money,
+    formatPrice,
+    formatDistance,
+    formatRating,
+    formatReviews,
+    formatOpenStatus,
+    formatHours,
+    formatAddress,
+    formatTimestamp,
+    hasValidCoords,
+    buildMapsUrl,
+    budgetMatches,
+    distanceMatches,
+    comparePlaces,
+    filterAndSortPlaces,
+    CampusDirectory,
+    PlannerStore,
+    PlanSyncCoordinator,
+    createPlanPlaceSnapshot,
+  };
+
+  function initBrowserApp() {
+    const doc = root.document;
+    const apiClient = new root.UniGoApiClient();
+    const campusDirectory = new CampusDirectory();
+    const plannerStore = new PlannerStore();
+
+    let places = [];
+    let placesLoadState = { status: "loading", source: "idle", savedAt: null, errorMessage: "" };
+    let placeLoadRequestId = 0;
+    let detailModalRequestId = 0;
+    let searchDebounceTimer = null;
+    let popoverOpenedByHover = false;
+    let clickedPopoverCategory = "";
+    let leafletMapInstance = null;
+    let authMode = "login";
+    let suggestedCombos = [];
+    let campusesInitPromise = null;
+    const favoriteRequestVersionById = new Map();
+
+    const state = {
+      campusSlug: DEFAULT_CAMPUS_SLUG,
+      category: "Tất cả",
+      subcategory: "",
+      distance: "all",
+      budget: "",
+      search: "",
+      sort: "near",
+      favorites: new Set(),
+    };
+
+    const grid = doc.querySelector("#places-grid");
+    const planner = doc.querySelector("#planner");
+
+    function loadGuestData() {
+      const v2 = apiClient.getGuestState(STORAGE_KEY);
+      const raw = Object.keys(v2).length ? v2 : apiClient.getGuestState(LEGACY_STORAGE_KEY);
+      const loaded = plannerStore.loadGuestSnapshot(raw);
+      state.campusSlug = campusDirectory.getBySlug(loaded.activeCampusSlug)
+        ? loaded.activeCampusSlug
+        : DEFAULT_CAMPUS_SLUG;
+      state.favorites = loaded.favorites;
+    }
+
+    function saveGuestState() {
+      apiClient.saveGuestState(
+        STORAGE_KEY,
+        plannerStore.toGuestSnapshot(state.campusSlug, state.favorites),
+      );
+    }
+
+    function showToast(message) {
+      const toast = doc.querySelector("#toast");
+      if (!toast) return;
+      toast.textContent = message;
+      toast.classList.add("show");
+      clearTimeout(showToast.timeout);
+      showToast.timeout = setTimeout(() => toast.classList.remove("show"), 2600);
+    }
+
+    const syncCoordinator = new PlanSyncCoordinator({
+      apiClient,
+      plannerStore,
+      campusDirectory,
+      debounceMs: SYNC_DEBOUNCE_MS,
+      onSyncStateChange: (slug) => {
+        if (slug === state.campusSlug) renderSyncBanner();
+      },
+      onSyncError: (error) => {
+        showToast(error?.message || "Không thể đồng bộ dự toán");
+      },
+    });
+
+    function renderCampusHeader() {
+      const campus = campusDirectory.getBySlug(state.campusSlug);
+      const select = doc.querySelector("#campus-select");
+      if (select && campus && select.value !== campus.slug) {
+        const optionExists = [...select.options].some((opt) => opt.value === campus.slug);
+        if (optionExists) select.value = campus.slug;
+      }
+      const eyebrow = doc.querySelector("#campus-eyebrow");
+      if (eyebrow && campus) {
+        eyebrow.innerHTML = `<span class="live-dot"></span> GỢI Ý QUANH TRƯỜNG <span class="eyebrow-divider">/</span> ${escapeHtml(campus.short)}`;
+      }
+      const navNote = doc.querySelector("#campus-nav-note");
+      if (navNote && campus) {
+        navNote.innerHTML = `<span class="live-dot"></span> Đang cập nhật quanh ${escapeHtml(campus.navLabel)}`;
+      }
+      const subtitle = doc.querySelector("#campus-subtitle");
+      if (subtitle && campus) {
+        subtitle.innerHTML = `Được sinh viên ${escapeHtml(campus.navLabel)} yêu thích tuần này <span aria-hidden="true">↗</span>`;
+      }
+    }
+
+    function renderStatusBanner() {
+      const banner = doc.querySelector("#places-status-banner");
+      const titleEl = doc.querySelector("#places-status-title");
+      const messageEl = doc.querySelector("#places-status-message");
+      if (!banner || !titleEl || !messageEl) return;
+
+      if (placesLoadState.status === "error") {
+        banner.hidden = false;
+        banner.className = "status-banner is-error";
+        titleEl.textContent = "Không thể tải dữ liệu địa điểm";
+        messageEl.textContent =
+          placesLoadState.errorMessage ||
+          "Không thể kết nối đến máy chủ UniGo lúc này. Vui lòng bấm Thử lại.";
+        return;
+      }
+
+      if (placesLoadState.status === "cache") {
+        banner.hidden = false;
+        banner.className = "status-banner is-cache";
+        titleEl.textContent = "Đang dùng dữ liệu đã lưu trên thiết bị";
+        const timeText = formatTimestamp(placesLoadState.savedAt);
+        messageEl.textContent = timeText
+          ? `Dữ liệu đã lưu lúc ${timeText}. Máy chủ đang gián đoạn — bấm Thử lại để cập nhật.`
+          : "Máy chủ đang gián đoạn — bấm Thử lại để cập nhật.";
+        return;
+      }
+
+      banner.hidden = true;
+    }
+
+    function renderSyncBanner() {
+      const banner = doc.querySelector("#plan-sync-banner");
+      const messageEl = doc.querySelector("#plan-sync-message");
+      if (!banner || !messageEl) return;
+      const plan = plannerStore.getPlan(state.campusSlug);
+      if (apiClient.isAuthenticated && plan.dirty && plan.syncError) {
+        banner.hidden = false;
+        messageEl.textContent = plan.syncError;
+      } else {
+        banner.hidden = true;
+      }
+    }
+
+    function visiblePlaces() {
+      return filterAndSortPlaces(places, state);
+    }
+
+    function renderPhotoBlock(place, blockClass) {
+      const safeUrl = sanitizeImageUrl(place.photoUrl ?? place.photo);
+      const isPlaceholder = !safeUrl;
+      const bgUrl = safeUrl || createIllustrativePlaceholderSvg(place.category);
+      return {
+        isPlaceholder,
+        style: `background-image:url('${bgUrl}')`,
+        className: isPlaceholder ? `${blockClass} is-placeholder` : blockClass,
+      };
+    }
+
+    function renderPlaces() {
+      const results = visiblePlaces();
+      grid.setAttribute("aria-busy", "false");
+      doc.querySelector("#result-count").textContent = `${results.length} địa điểm`;
+      renderStatusBanner();
+
+      const hasErrorWithNoPlaces = placesLoadState.status === "error" && results.length === 0;
+      doc.querySelector("#empty-state").hidden = results.length > 0 || hasErrorWithNoPlaces;
+      doc.querySelector("#load-more").hidden = results.length === 0;
+
+      grid.innerHTML = results
+        .map((place) => {
+          const photo = renderPhotoBlock(place, "place-photo");
+          const openStatus = formatOpenStatus(place.open);
+          const isFav = state.favorites.has(String(place.id));
+          const isAdded = plannerStore.hasSelected(state.campusSlug, place.id);
+          const isSeed = place.sourceType === "seed";
+          return `
     <article class="place-card" data-place-id="${escapeHtml(place.id)}" tabindex="0" aria-label="Xem chi tiết ${escapeHtml(place.name)}">
-      <div class="place-photo" style="background-image:url('${place.photo}')">
+      <div class="${photo.className}" style="${photo.style}">
         <span class="photo-category">${escapeHtml(place.category)}</span>
-        <button class="favorite-button ${state.favorites.has(String(place.id)) ? "favorited" : ""}" type="button" data-favorite="${escapeHtml(place.id)}" aria-label="${state.favorites.has(String(place.id)) ? "Bỏ lưu" : "Lưu"} ${escapeHtml(place.name)}">${state.favorites.has(String(place.id)) ? "♥" : "♡"}</button>
-        <span class="distance-badge">⌖ ${formatDistance(place.distance)} từ cổng trường</span>
+        <button class="favorite-button ${isFav ? "favorited" : ""}" type="button" data-favorite="${escapeHtml(place.id)}" aria-label="${isFav ? "Bỏ lưu" : "Lưu"} ${escapeHtml(place.name)}">${isFav ? "♥" : "♡"}</button>
+        ${photo.isPlaceholder ? `<span class="photo-illustrative-badge">Ảnh minh họa</span>` : ""}
+        <span class="distance-badge">⌖ ${escapeHtml(formatDistance(place.distance))}</span>
       </div>
       <div class="place-info">
-        <div class="place-title-row"><h3 class="place-title">${escapeHtml(place.name)}</h3><span class="rating"><span>★</span>${escapeHtml(place.rating)}</span></div>
-        <div class="place-meta"><span class="${place.open ? "open" : "closed"}">● ${place.open ? "Đang mở" : "Đóng cửa"}</span><span>${escapeHtml(place.reviews)} đánh giá</span></div>
-        <div class="place-price"><span>Ước tính / người</span><b>~${money(place.price)}</b></div>
+        <div class="place-title-row">
+          <h3 class="place-title">${escapeHtml(place.name)}</h3>
+          <span class="rating ${isFiniteNumber(place.rating) ? "" : "is-unknown"}"><span>★</span>${escapeHtml(formatRating(place.rating))}</span>
+        </div>
+        ${isSeed ? `<div class="place-badges"><span class="seed-badge">Dữ liệu minh họa</span></div>` : ""}
+        <div class="place-meta">
+          <span class="${openStatus.className}">● ${escapeHtml(openStatus.label)}</span>
+          <span>${escapeHtml(formatReviews(place.reviewsCount))}</span>
+        </div>
+        <div class="place-price"><span>Ước tính / người</span><b>${escapeHtml(formatPrice(place.price))}</b></div>
         <div class="place-tags">${(place.tags || []).map((tag) => `<span class="food-tag">${escapeHtml(tag)}</span>`).join("")}</div>
         <div class="card-actions">
-          <button class="add-button ${state.selected.has(String(place.id)) ? "added" : ""}" type="button" data-add="${escapeHtml(place.id)}">${state.selected.has(String(place.id)) ? "✓ Đã thêm vào kèo" : "+ Thêm vào dự toán"}</button>
+          <button class="add-button ${isAdded ? "added" : ""}" type="button" data-add="${escapeHtml(place.id)}">${isAdded ? "✓ Đã thêm vào kèo" : "+ Thêm vào dự toán"}</button>
           <button class="detail-button" type="button" data-detail="${escapeHtml(place.id)}" aria-label="Xem chi tiết ${escapeHtml(place.name)}">↗</button>
         </div>
       </div>
-    </article>`
-    )
-    .join("");
-}
+    </article>`;
+        })
+        .join("");
+    }
 
-function renderPlaceSkeletons() {
-  grid.setAttribute("aria-busy", "true");
-  document.querySelector("#result-count").textContent = "Đang tìm quán quanh trường…";
-  document.querySelector("#empty-state").hidden = true;
-  document.querySelector("#load-more").hidden = true;
-  grid.innerHTML = Array.from(
-    { length: 6 },
-    () => `
+    function renderPlaceSkeletons() {
+      grid.setAttribute("aria-busy", "true");
+      doc.querySelector("#result-count").textContent = "Đang tìm quán quanh trường…";
+      doc.querySelector("#empty-state").hidden = true;
+      doc.querySelector("#load-more").hidden = true;
+      grid.innerHTML = Array.from(
+        { length: 6 },
+        () => `
     <article class="skeleton-card" aria-hidden="true">
       <div class="skeleton-photo skeleton-shimmer"></div>
       <div class="skeleton-info">
@@ -478,760 +1204,958 @@ function renderPlaceSkeletons() {
         <div class="skeleton-line skeleton-tags skeleton-shimmer"></div>
         <div class="skeleton-line skeleton-action skeleton-shimmer"></div>
       </div>
-    </article>`
-  ).join("");
-}
-
-function schedulePlacesRender() {
-  clearTimeout(placesRenderTimer);
-  renderPlaceSkeletons();
-  placesRenderTimer = setTimeout(renderPlaces, 180);
-}
-
-function renderPlanner() {
-  const allKnown = [...places, ...fallbackPlaces, ...savedPlanPlaces];
-  const uniqueMap = new Map(allKnown.map((p) => [String(p.id), p]));
-  const chosen = [...state.selected].map((id) => uniqueMap.get(String(id))).filter(Boolean);
-
-  const meal = chosen.reduce((sum, place) => sum + place.price * state.people, 0);
-  const travel = chosen.length ? state.transportPerPerson * state.people : 0;
-  const total = meal + travel;
-  const perPerson = state.people ? Math.ceil(total / state.people) : 0;
-  const budgetPercent = state.target ? Math.min(100, Math.round((perPerson / state.target) * 100)) : 0;
-  const overBudget = chosen.length > 0 && perPerson > state.target;
-
-  planner.classList.toggle("planner-budget-over", overBudget);
-  document.querySelector("#header-count").textContent = chosen.length;
-  document.querySelector("#selected-count").textContent = `${chosen.length} quán`;
-  document.querySelector("#people-count").textContent = state.people;
-  document.querySelector("#budget-value").textContent = money(state.target);
-  document.querySelector("#budget-slider").value = state.target;
-  document.querySelector("#meal-cost").textContent = money(meal);
-  document.querySelector("#meal-note").textContent = chosen.length
-    ? `${chosen.length} địa điểm · ${state.people} người`
-    : "Chưa chọn địa điểm";
-  document.querySelector("#travel-cost").textContent = money(travel);
-  document.querySelector("#total-cost").textContent = money(total);
-  document.querySelector("#per-person").innerHTML = `${money(perPerson)} <span>/ người</span>`;
-  document.querySelector("#per-person").classList.toggle("over", overBudget);
-
-  const budgetStatus = document.querySelector("#budget-status-text");
-  const statusBox = document.querySelector(".budget-status");
-  const budgetPanel = document.querySelector(".budget-target");
-  const meter = document.querySelector(".budget-meter");
-  const meterFill = document.querySelector("#budget-meter-fill");
-  meter.setAttribute("aria-valuenow", budgetPercent);
-  meter.setAttribute("aria-valuetext", `${budgetPercent}% ngân sách mỗi người`);
-  meterFill.style.width = `${budgetPercent}%`;
-  budgetPanel.classList.toggle("over", overBudget);
-
-  if (!chosen.length) {
-    budgetStatus.textContent = "Thêm địa điểm để bắt đầu tính nhé!";
-    statusBox.className = "budget-status";
-  } else if (!overBudget) {
-    budgetStatus.textContent = `Mỗi bạn còn ${money(state.target - perPerson)} trong ngân sách`;
-    statusBox.className = "budget-status within";
-  } else {
-    budgetStatus.textContent = `Mỗi bạn vượt ${money(perPerson - state.target)} — cân nhắc đổi kèo`;
-    statusBox.className = "budget-status over";
-  }
-
-  document.querySelector("#planned-list").innerHTML = chosen.length
-    ? chosen
-        .map(
-          (place) => `
-    <div class="planned-item">
-      <div class="planned-thumb" style="background-image:url('${place.photo}')"></div>
-      <div class="planned-detail"><b>${escapeHtml(place.name)}</b><small>${money(place.price)} × ${state.people} người</small></div>
-      <button class="remove-item" data-remove="${escapeHtml(place.id)}" type="button" aria-label="Xóa ${escapeHtml(place.name)} khỏi dự toán">×</button>
-    </div>`
-        )
-        .join("")
-    : `<p class="empty-plan"><span>♧</span>Chưa có địa điểm nào.<br/>Chọn quán bạn thích để lên kèo!</p>`;
-
-  document.querySelector("#clear-plan").disabled = chosen.length === 0;
-  document.querySelector("#clear-plan").style.opacity = chosen.length ? "1" : ".5";
-  document.querySelector("#browse-places").style.display = chosen.length ? "none" : "block";
-}
-
-function updateView() {
-  saveState();
-  renderPlaces();
-  renderPlanner();
-  scheduleRemotePlanSync();
-}
-
-function scheduleRemotePlanSync() {
-  if (!apiClient.isAuthenticated) return;
-  clearTimeout(remotePlanSyncTimer);
-  remotePlanSyncTimer = setTimeout(async () => {
-    const campusId = document.querySelector("#campus-select").value;
-    if (!campusId) {
-      showToast("Chọn trường có mã backend để đồng bộ kèo.");
-      return;
+    </article>`,
+      ).join("");
     }
 
-    const allKnown = new Map(
-      [...places, ...fallbackPlaces, ...savedPlanPlaces].map((place) => [String(place.id), place])
-    );
-    const items = [...state.selected]
-      .filter((id) => activeApiPlaceIds.has(String(id)))
-      .map((id) => {
-        const place = allKnown.get(String(id));
-        return place ? { placeId: String(id), estimatedPricePerPerson: place.price } : null;
-      })
-      .filter(Boolean);
+    function renderPlanner() {
+      const summary = plannerStore.calculateSummary(state.campusSlug, places);
+      const { plan, chosen, meal, travel, total, perPerson, budgetPercent, overBudget, unknownPriceCount } = summary;
 
-    try {
-      const payload = {
-        campusId,
-        title: "Kèo đi chơi",
-        peopleCount: state.people,
-        targetBudgetPerPerson: state.target,
-        transportCostPerPerson: state.transportPerPerson,
-        items,
-      };
-      const response = apiClient.planId
-        ? await apiClient.updatePlan(apiClient.planId, payload)
-        : await apiClient.createPlan(payload);
-      apiClient.planId = response.data.id;
-      if (items.length !== state.selected.size) {
-        showToast("Đã đồng bộ kèo; địa điểm ngoài dữ liệu backend chỉ lưu trên thiết bị.");
+      planner.classList.toggle("planner-budget-over", overBudget);
+      doc.querySelector("#header-count").textContent = chosen.length;
+      doc.querySelector("#selected-count").textContent = `${chosen.length} quán`;
+      doc.querySelector("#people-count").textContent = plan.people;
+      doc.querySelector("#budget-value").textContent = money(plan.target);
+      doc.querySelector("#budget-slider").value = plan.target;
+      doc.querySelector("#meal-cost").textContent = money(meal);
+      doc.querySelector("#meal-note").textContent = chosen.length
+        ? unknownPriceCount > 0
+          ? `${chosen.length} địa điểm · ${plan.people} người (${unknownPriceCount} quán chưa có giá)`
+          : `${chosen.length} địa điểm · ${plan.people} người`
+        : "Chưa chọn địa điểm";
+      doc.querySelector("#travel-cost").textContent = money(travel);
+      doc.querySelector("#total-cost").textContent = money(total);
+      doc.querySelector("#per-person").innerHTML = `${money(perPerson)} <span>/ người</span>`;
+      doc.querySelector("#per-person").classList.toggle("over", overBudget);
+
+      const budgetStatus = doc.querySelector("#budget-status-text");
+      const statusBox = doc.querySelector(".budget-status");
+      const budgetPanel = doc.querySelector(".budget-target");
+      const meter = doc.querySelector(".budget-meter");
+      const meterFill = doc.querySelector("#budget-meter-fill");
+      meter.setAttribute("aria-valuenow", budgetPercent);
+      meter.setAttribute("aria-valuetext", `${budgetPercent}% ngân sách mỗi người`);
+      meterFill.style.width = `${budgetPercent}%`;
+      budgetPanel.classList.toggle("over", overBudget);
+
+      if (!chosen.length) {
+        budgetStatus.textContent = "Thêm địa điểm để bắt đầu tính nhé!";
+        statusBox.className = "budget-status";
+      } else if (!overBudget) {
+        budgetStatus.textContent = `Mỗi bạn còn ${money(plan.target - perPerson)} trong ngân sách`;
+        statusBox.className = "budget-status within";
+      } else {
+        budgetStatus.textContent = `Mỗi bạn vượt ${money(perPerson - plan.target)} — cân nhắc đổi kèo`;
+        statusBox.className = "budget-status over";
       }
-    } catch (error) {
-      showToast(error.message || "Không thể đồng bộ dự toán");
-    }
-  }, 350);
-}
 
-async function restoreAccountData() {
-  const [favorites, plansResponse] = await Promise.all([
-    apiClient.listFavorites(),
-    apiClient.listPlans(),
-  ]);
-  state.favorites = new Set(favorites.map((favorite) => String(favorite.placeId)));
-  const plan = plansResponse.data?.[0] || null;
-  if (plan) {
-    apiClient.planId = plan.id;
-    state.people = Number(plan.peopleCount) || 2;
-    state.target = Number(plan.targetBudgetPerPerson) || 150000;
-    state.transportPerPerson = Number(plan.transportCostPerPerson) || 0;
-    state.selected = new Set(plan.items.map((item) => String(item.placeId)));
-    savedPlanPlaces = plan.items.map((item) => ({
-      id: String(item.placeId),
-      name: item.placeName,
-      category: item.category,
-      address: item.address,
-      price: Number(item.estimatedPricePerPerson) || Number(item.avgPrice) || 0,
-      distance: 0,
-      rating: 0,
-      reviews: 0,
-      open: true,
-      hours: "Giờ mở cửa chưa cập nhật",
-      tags: [],
-      photo: CATEGORY_PHOTOS[categoryFromApi(item.category)]?.[0] || "",
-      menu: [],
-      _source: "api",
-    }));
-    for (const place of savedPlanPlaces) activeApiPlaceIds.add(String(place.id));
-  } else {
-    apiClient.planId = null;
-    state.selected.clear();
-    savedPlanPlaces = [];
-    state.people = 2;
-    state.target = 150000;
-    state.transportPerPerson = 12000;
-  }
-  renderPlaces();
-  renderPlanner();
-}
-
-function categoryFromApi(category) {
-  return ({
-    food: "Ăn uống",
-    cafe: "Cà phê",
-    snack: "Ăn vặt",
-    recreation: "Vui chơi",
-    entertainment: "Giải trí",
-  })[category] || category;
-}
-
-function updateAccountUI(user) {
-  const button = document.querySelector("#account-button");
-  const form = document.querySelector("#auth-form");
-  const loggedIn = Boolean(user);
-  button.textContent = loggedIn ? `Hi, ${user.displayName || user.email.split("@")[0]}` : "Đăng nhập";
-  button.setAttribute("aria-label", loggedIn ? `Tài khoản ${user.displayName || user.email}` : "Đăng nhập");
-  button.title = loggedIn ? user.email : "Đăng nhập";
-  document.querySelector("#auth-title").textContent = loggedIn
-    ? `Xin chào, ${user.displayName || user.email}`
-    : authMode === "login" ? "Chào mừng bạn trở lại" : "Tạo tài khoản UniGo";
-  document.querySelector("#auth-description").textContent = loggedIn
-    ? `Đang đồng bộ bằng ${user.email}`
-    : "Đăng nhập để đồng bộ quán yêu thích và kèo đi chơi.";
-  document.querySelector("#auth-submit").textContent = authMode === "login" ? "Đăng nhập" : "Tạo tài khoản";
-  document.querySelector("#auth-mode-toggle").hidden = loggedIn;
-  document.querySelector("#auth-logout").hidden = !loggedIn;
-  const nameInput = form.elements.displayName;
-  nameInput.closest("label").hidden = loggedIn || authMode === "login";
-  form.hidden = loggedIn;
-}
-
-function escapeHtml(value) {
-  return String(value).replace(/[&<>"']/g, (character) => ({
-    "&": "&amp;",
-    "<": "&lt;",
-    ">": "&gt;",
-    '"': "&quot;",
-    "'": "&#39;",
-  })[character]);
-}
-
-let suggestedCombos = [];
-
-function renderCombos(combos, offline = false) {
-  suggestedCombos = combos;
-  const container = document.querySelector("#combo-results");
-  if (!combos.length) {
-    container.innerHTML = `<p class="combo-empty">Chưa tìm được combo vừa ngân sách. Hãy tăng mức dự toán nhé.</p>`;
-    container.hidden = false;
-    return;
-  }
-  container.innerHTML = `${offline ? `<p class="combo-offline">Gợi ý nhanh từ dữ liệu đang có trên thiết bị.</p>` : ""}
-    ${combos.map((combo, index) => `
-      <article class="combo-card">
-        <div class="combo-card-heading"><b>${escapeHtml(combo.title || `Combo ${index + 1}`)}</b><span>★ ${escapeHtml(combo.rating || "—")}</span></div>
-        <div class="combo-place-names">${combo.places.map((place) => escapeHtml(place.name)).join(" + ")}</div>
-        <div class="combo-price">~${money(combo.estimatedTotalPerPerson)} <span>/ người</span></div>
-        <button type="button" class="combo-add" data-combo-index="${index}">Thêm cả kèo này</button>
-      </article>`).join("")}`;
-  container.hidden = false;
-}
-
-function createOfflineCombos() {
-  const budget = state.target;
-  const candidates = places.filter((place) => place.price + 12000 <= budget);
-  const mains = candidates.filter((place) => ["Ăn uống", "Ăn vặt"].includes(place.category));
-  const sides = candidates.filter((place) => ["Cà phê", "Vui chơi", "Giải trí"].includes(place.category));
-  const combos = [];
-  for (const main of mains) {
-    if (combos.length >= 5) break;
-    const side = sides.find((place) => place.id !== main.id && main.price + place.price + 12000 <= budget);
-    const chosen = side ? [main, side] : [main];
-    combos.push({
-      title: side ? "Kèo ăn uống & đi chơi" : "Kèo vừa ví",
-      places: chosen,
-      estimatedTotalPerPerson: chosen.reduce((sum, place) => sum + place.price, 12000),
-      rating: chosen.reduce((sum, place) => sum + place.rating, 0) / chosen.length,
-    });
-  }
-  return combos;
-}
-
-async function suggestCombos() {
-  const button = document.querySelector("#suggest-combo");
-  const campusId = document.querySelector("#campus-select").value;
-  button.disabled = true;
-  button.textContent = "Đang tính combo…";
-  try {
-    const response = await apiClient.getCombos({
-      campusId,
-      people: state.people,
-      budgetPerPerson: state.target,
-    });
-    renderCombos(response.data || []);
-  } catch (error) {
-    if (error.backendUnavailable) {
-      renderCombos(createOfflineCombos(), true);
-    } else {
-      showToast(error.message || "Không thể lấy gợi ý combo");
-    }
-  } finally {
-    button.disabled = false;
-    button.textContent = "✦ Gợi ý combo vừa ví";
-  }
-}
-
-let wasAuthenticated = false;
-apiClient.onAuthChange((user) => {
-  const justLoggedOut = wasAuthenticated && !user;
-  wasAuthenticated = Boolean(user);
-  updateAccountUI(user);
-  if (user) {
-    restoreAccountData().then(() => showToast("Đã đồng bộ tài khoản UniGo")).catch((error) => {
-      showToast(error.message || "Không thể tải dữ liệu tài khoản");
-    });
-  } else if (justLoggedOut) {
-    const guest = apiClient.getGuestState(STORAGE_KEY);
-    state.people = Number(guest.people) || 2;
-    state.target = Number(guest.target) || 150000;
-    state.transportPerPerson = 12000;
-    state.selected = new Set(Array.isArray(guest.selected) ? guest.selected.map(String) : []);
-    state.favorites = new Set(Array.isArray(guest.favorites) ? guest.favorites.map(String) : []);
-    savedPlanPlaces = [];
-    activeApiPlaceIds.clear();
-    apiClient.planId = null;
-    updateView();
-  }
-});
-
-function updateCategoryTabs() {
-  document.querySelectorAll(".category-tab").forEach((tab) => {
-    const isActive = tab.dataset.category === state.category;
-    tab.classList.toggle("active", isActive);
-    if (tab.hasAttribute("aria-haspopup")) {
-      tab.setAttribute("aria-expanded", String(isActive && !document.querySelector("#category-popover").hidden));
-    }
-  });
-  document.querySelectorAll(".subcategory-chip").forEach((chip) => {
-    chip.classList.toggle("selected", chip.dataset.subcategory === state.subcategory);
-    chip.setAttribute("aria-pressed", String(chip.dataset.subcategory === state.subcategory));
-  });
-}
-
-function closeCategoryPopover() {
-  const popover = document.querySelector("#category-popover");
-  popover.hidden = true;
-  popoverOpenedByHover = false;
-  clickedPopoverCategory = "";
-  document.querySelectorAll(".category-tab[aria-haspopup]").forEach((tab) => tab.setAttribute("aria-expanded", "false"));
-  clearTimeout(closeCategoryPopover.timer);
-}
-
-function openCategoryPopover(category, openedByHover = false) {
-  const popover = document.querySelector("#category-popover");
-  const options = subcategoryOptions[category];
-  if (!options) return closeCategoryPopover();
-  const tab = document.querySelector(`.category-tab[data-category="${category}"]`);
-  const nav = document.querySelector(".category-nav");
-  const navRect = nav.getBoundingClientRect();
-  const tabRect = tab.getBoundingClientRect();
-  const panelWidth = Math.min(336, nav.clientWidth - 16);
-  const left = Math.max(8, Math.min(nav.clientWidth - panelWidth - 8, tabRect.left - navRect.left));
-  popover.style.setProperty("--popover-left", `${left}px`);
-  popover.style.width = `${panelWidth}px`;
-  document.querySelector("#popover-title").textContent =
-    category === "Ăn uống" ? "Ăn gì hôm nay?" : "Cà phê & góc học";
-  document.querySelector("#subcategory-list").innerHTML = `
-    <button class="subcategory-chip ${state.subcategory ? "" : "selected"}" type="button" data-subcategory="">Tất cả ${category.toLocaleLowerCase("vi")}</button>
-    ${options
-      .map(
-        (option, index) =>
-          `<button class="subcategory-chip ${state.subcategory === option ? "selected" : ""}" type="button" data-subcategory="${option}" aria-pressed="${state.subcategory === option}"><span aria-hidden="true">${category === "Ăn uống" ? ["♨", "◉", "♧"][index] : ["◌", "✳", "▤"][index]}</span>${option}</button>`
-      )
-      .join("")}`;
-  popover.hidden = false;
-  popoverOpenedByHover = openedByHover;
-  document.querySelectorAll(".category-tab[aria-haspopup]").forEach((item) => item.setAttribute("aria-expanded", String(item === tab)));
-}
-
-function showToast(message) {
-  const toast = document.querySelector("#toast");
-  toast.textContent = message;
-  toast.classList.add("show");
-  clearTimeout(showToast.timeout);
-  showToast.timeout = setTimeout(() => toast.classList.remove("show"), 2400);
-}
-
-async function openDetails(id) {
-  let place =
-    places.find((item) => String(item.id) === String(id)) ||
-    fallbackPlaces.find((item) => String(item.id) === String(id));
-  if (!place) return;
-  if (place._source === "api") {
-    try {
-      place = await apiClient.getPlace(place.id);
-    } catch (error) {
-      if (!error.backendUnavailable) showToast(error.message || "Không thể tải chi tiết địa điểm");
-    }
-  }
-  const modal = document.querySelector("#modal-backdrop");
-  const alreadyAdded = state.selected.has(String(place.id));
-  const campus = CAMPUSES[state.campusIndex] || CAMPUSES[0];
-  const mapsUrl = `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(place.name + " " + place.address)}`;
-
-  document.querySelector("#modal-content").innerHTML = `
-    <div class="modal-photo" style="background-image:url('${place.photo}')"></div>
-    <div class="modal-body">
-      <div class="modal-category">${escapeHtml(place.category)} · ${formatDistance(place.distance)} từ cổng trường</div>
-      <div class="modal-title-row"><h2 id="modal-title">${escapeHtml(place.name)}</h2><span class="modal-rating">★ ${escapeHtml(place.rating)} <span style="color:#9a9f96;font-weight:400">(${escapeHtml(place.reviews)})</span></span></div>
-      <p class="modal-summary">${escapeHtml(place.address)}</p>
-      <div class="modal-facts">
-        <div class="modal-fact">Trạng thái<b style="color:${place.open ? "#4a8a50" : "#ca745c"}">${place.open ? "● Đang mở cửa" : "● Đóng cửa"}</b></div>
-        <div class="modal-fact">Giờ hoạt động<b>${escapeHtml(place.hours)}</b></div>
-      </div>
-      <h3>Chi phí dự kiến <span style="color:#92978e;font-weight:500;font-size:10px">(tham khảo)</span></h3>
-      ${(place.menu || []).map(([name, price]) => `<div class="menu-row"><span>${escapeHtml(name)}</span><b>${escapeHtml(price)}</b></div>`).join("")}
-      <h3>Vị trí trên bản đồ</h3>
-      <div id="leaflet-map" style="height:185px;border-radius:8px;overflow:hidden;border:1px solid #e5eadf;margin-top:8px"></div>
-      <div class="modal-actions">
-        <a href="${mapsUrl}" target="_blank" rel="noopener" style="flex:1;text-align:center;text-decoration:none;padding:11px;border:1px solid #e5e9e1;border-radius:7px;background:#fff;color:#306d43;font-size:10px;font-weight:700">Chỉ đường Google Maps ↗</a>
-        <button class="modal-add" type="button" data-modal-add="${escapeHtml(place.id)}">${alreadyAdded ? "✓ Đã có trong dự toán" : "+ Thêm vào dự toán"}</button>
-      </div>
+      doc.querySelector("#planned-list").innerHTML = chosen.length
+        ? chosen
+            .map((place) => {
+              const photo = renderPhotoBlock(place, "planned-thumb");
+              const unitPrice = parseNullableNumber(place.estimatedPricePerPerson ?? place.price);
+              const priceLine = unitPrice === null
+                ? "Giá chưa cập nhật"
+                : `${money(unitPrice)} × ${plan.people} người`;
+              return `
+    <div class="planned-item">
+      <div class="${photo.className}" style="${photo.style}" title="${photo.isPlaceholder ? "Ảnh minh họa" : escapeHtml(place.name)}"></div>
+      <div class="planned-detail"><b>${escapeHtml(place.name)}</b><small>${escapeHtml(priceLine)}</small></div>
+      <button class="remove-item" data-remove="${escapeHtml(place.id)}" type="button" aria-label="Xóa ${escapeHtml(place.name)} khỏi dự toán">×</button>
     </div>`;
+            })
+            .join("")
+        : `<p class="empty-plan"><span>♧</span>Chưa có địa điểm nào.<br/>Chọn quán bạn thích để lên kèo!</p>`;
 
-  modal.hidden = false;
-  document.body.style.overflow = "hidden";
-  document.querySelector("#modal-close").focus();
-
-  // Xóa instance Leaflet cũ trước khi khởi tạo map mới
-  if (leafletMapInstance) {
-    leafletMapInstance.remove();
-    leafletMapInstance = null;
-  }
-
-  // Vẽ bản đồ thật miễn phí bằng Leaflet
-  if (window.L && place.lat && place.lng) {
-    leafletMapInstance = L.map("leaflet-map").setView([place.lat, place.lng], 15);
-    L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", {
-      attribution: "© OpenStreetMap",
-    }).addTo(leafletMapInstance);
-    const popup = document.createElement("div");
-    const title = document.createElement("strong");
-    title.textContent = place.name;
-    popup.append(title, document.createElement("br"), document.createTextNode(place.address));
-    L.marker([place.lat, place.lng]).addTo(leafletMapInstance).bindPopup(popup).openPopup();
-    L.circleMarker([campus.lat, campus.lng], { radius: 6, color: "#e87950" })
-      .addTo(leafletMapInstance)
-      .bindPopup(`Cổng ${campus.name}`);
-  }
-}
-
-function closeDetails() {
-  if (leafletMapInstance) {
-    leafletMapInstance.remove();
-    leafletMapInstance = null;
-  }
-  document.querySelector("#modal-backdrop").hidden = true;
-  document.body.style.overflow = "";
-}
-
-// --- Events ---
-document.querySelector("#category-list").addEventListener("click", (event) => {
-  const tab = event.target.closest("[data-category]");
-  if (!tab) return;
-  const category = tab.dataset.category;
-  const isPopoverCategory = Object.prototype.hasOwnProperty.call(subcategoryOptions, category);
-  const isOpenForCategory =
-    !document.querySelector("#category-popover").hidden && tab.getAttribute("aria-expanded") === "true";
-  const shouldClose = isPopoverCategory && isOpenForCategory && clickedPopoverCategory === category;
-  if (state.category !== category) state.subcategory = "";
-  state.category = category;
-  if (!isPopoverCategory || shouldClose) closeCategoryPopover();
-  else {
-    openCategoryPopover(category);
-    clickedPopoverCategory = category;
-  }
-  updateCategoryTabs();
-  fetchFreePlacesAroundCampus(state.campusIndex);
-});
-
-document.querySelector("#category-list").addEventListener("pointerover", (event) => {
-  if (event.pointerType === "touch") return;
-  const tab = event.target.closest(".category-tab[aria-haspopup]");
-  if (!tab || tab.getAttribute("aria-expanded") === "true") return;
-  clearTimeout(closeCategoryPopover.timer);
-  openCategoryPopover(tab.dataset.category, true);
-});
-document.querySelector(".category-nav").addEventListener("pointerleave", (event) => {
-  if (event.pointerType === "touch") return;
-  closeCategoryPopover.timer = setTimeout(closeCategoryPopover, 180);
-});
-document.querySelector("#category-popover").addEventListener("pointerenter", () =>
-  clearTimeout(closeCategoryPopover.timer)
-);
-document.addEventListener("pointerdown", (event) => {
-  if (!event.target.closest(".category-nav")) closeCategoryPopover();
-});
-document.querySelector("#category-popover").addEventListener("click", (event) => {
-  const chip = event.target.closest("[data-subcategory]");
-  if (!chip) return;
-  state.subcategory = chip.dataset.subcategory;
-  const openTab = document.querySelector(".category-tab[aria-expanded='true']");
-  if (openTab) state.category = openTab.dataset.category;
-  updateCategoryTabs();
-  fetchFreePlacesAroundCampus(state.campusIndex);
-});
-window.addEventListener("resize", () => {
-  const openTab = document.querySelector(".category-tab[aria-expanded='true']");
-  if (openTab) openCategoryPopover(openTab.dataset.category, popoverOpenedByHover);
-});
-document.querySelector(".popover-close").addEventListener("click", closeCategoryPopover);
-
-document.addEventListener("keydown", (event) => {
-  if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "k") {
-    event.preventDefault();
-    const searchInput = document.querySelector("#search-input");
-    document.querySelector(".search-box").classList.add("mobile-open");
-    searchInput.focus();
-    searchInput.select();
-    return;
-  }
-  if (event.key === "Escape" && !document.querySelector("#category-popover").hidden) {
-    closeCategoryPopover();
-    document.querySelector(`.category-tab[data-category="${state.category}"]`)?.focus();
-  }
-  if (event.key === "Escape" && !document.querySelector("#modal-backdrop").hidden) closeDetails();
-  if (event.key === "Escape" && !document.querySelector("#auth-backdrop").hidden) {
-    document.querySelector("#auth-backdrop").hidden = true;
-    document.body.style.overflow = "";
-  }
-});
-
-document.querySelector(".filters").addEventListener("click", (event) => {
-  const pill = event.target.closest(".filter-pill");
-  if (!pill) return;
-  const group = pill.closest("[data-filter]");
-  const filter = group.dataset.filter;
-  const value = pill.dataset.value;
-  if (filter === "distance") {
-    state.distance = value;
-    group.querySelectorAll(".filter-pill").forEach((item) => item.classList.toggle("selected", item === pill));
-  } else {
-    state.budget = state.budget === value ? "" : value;
-    group
-      .querySelectorAll(".filter-pill")
-      .forEach((item) => item.classList.toggle("selected", item === pill && state.budget !== ""));
-  }
-  fetchFreePlacesAroundCampus(state.campusIndex);
-});
-
-// Debounce 650ms khi tìm kiếm để tuân thủ giới hạn 1 req/s của Nominatim
-document.querySelector("#search-input").addEventListener("input", (event) => {
-  state.search = event.target.value;
-  clearTimeout(nominatimSearchTimer);
-  renderPlaces(); // Lọc nhanh trên danh sách hiện có trước
-  nominatimSearchTimer = setTimeout(() => {
-    if (state.search.trim().length >= 2 || state.search.trim() === "") {
-      fetchFreePlacesAroundCampus(state.campusIndex);
+      doc.querySelector("#clear-plan").disabled = chosen.length === 0;
+      doc.querySelector("#clear-plan").style.opacity = chosen.length ? "1" : ".5";
+      doc.querySelector("#browse-places").style.display = chosen.length ? "none" : "block";
+      renderSyncBanner();
     }
-  }, 650);
-});
 
-document.querySelector("#sort-select").addEventListener("change", (event) => {
-  state.sort = event.target.value;
-  fetchFreePlacesAroundCampus(state.campusIndex);
-});
-document.querySelector("#people-minus").addEventListener("click", () => {
-  state.people = Math.max(1, state.people - 1);
-  updateView();
-});
-document.querySelector("#people-plus").addEventListener("click", () => {
-  state.people = Math.min(20, state.people + 1);
-  updateView();
-});
-document.querySelector("#budget-slider").addEventListener("input", (event) => {
-  state.target = Number(event.target.value);
-  saveState();
-  renderPlanner();
-  scheduleRemotePlanSync();
-});
-document.querySelector("#clear-plan").addEventListener("click", () => {
-  if (!state.selected.size) return;
-  state.selected.clear();
-  updateView();
-  showToast("Đã xóa toàn bộ dự toán");
-});
-document.querySelector("#browse-places").addEventListener("click", () => {
-  document.querySelector("#places-grid").scrollIntoView({ behavior: "smooth", block: "start" });
-});
-document.querySelector("#budget-focus").addEventListener("click", () => {
-  planner.scrollIntoView({ behavior: "smooth", block: "center" });
-  planner.classList.add("planner-highlight");
-  setTimeout(() => planner.classList.remove("planner-highlight"), 1000);
-});
-document.querySelector("#map-link").addEventListener("click", () => {
-  const firstPlace = visiblePlaces()[0];
-  if (firstPlace) openDetails(firstPlace.id);
-  else showToast("Hãy chọn địa điểm để xem vị trí nhé");
-});
-document.querySelector("#reset-filters").addEventListener("click", () => {
-  state.category = "Tất cả";
-  state.subcategory = "";
-  state.distance = "all";
-  state.budget = "";
-  state.search = "";
-  document.querySelector("#search-input").value = "";
-  closeCategoryPopover();
-  updateCategoryTabs();
-  document
-    .querySelectorAll(".filter-pill")
-    .forEach((pill) => pill.classList.toggle("selected", pill.dataset.value === "all"));
-  fetchFreePlacesAroundCampus(state.campusIndex);
-});
-document.querySelector("#load-more").addEventListener("click", () =>
-  showToast(`Đang hiển thị tất cả ${places.length} địa điểm tìm được ✦`)
-);
+    function updatePlanView({ syncRemote = true } = {}) {
+      saveGuestState();
+      renderPlaces();
+      renderPlanner();
+      if (syncRemote) {
+        syncCoordinator.scheduleSync(state.campusSlug);
+      }
+    }
 
-grid.addEventListener("click", (event) => {
-  const favorite = event.target.closest("[data-favorite]");
-  if (favorite) {
-    const id = String(favorite.dataset.favorite);
-    const wasFavorite = state.favorites.has(id);
-    if (wasFavorite) state.favorites.delete(id);
-    else state.favorites.add(id);
-    saveState();
-    renderPlaces();
-    if (apiClient.isAuthenticated) {
-      apiClient.setFavorite(id, !wasFavorite).then(() => {
-        showToast(!wasFavorite ? "Đã đồng bộ địa điểm yêu thích ♥" : "Đã bỏ lưu địa điểm");
-      }).catch((error) => {
-        if (wasFavorite) state.favorites.add(id);
-        else state.favorites.delete(id);
+    async function configureCampuses() {
+      try {
+        const apiCampuses = await apiClient.listCampuses();
+        const records = campusDirectory.applyApiCampuses(apiCampuses);
+        const select = doc.querySelector("#campus-select");
+        if (select) {
+          select.innerHTML = records
+            .map(
+              (campus) =>
+                `<option value="${escapeHtml(campus.slug)}" data-campus-slug="${escapeHtml(campus.slug)}" data-campus-id="${escapeHtml(campus.id || "")}">${escapeHtml(campus.name)}</option>`,
+            )
+            .join("");
+          if (campusDirectory.getBySlug(state.campusSlug)) {
+            select.value = state.campusSlug;
+          }
+        }
+        syncCoordinator.setReadiness({ campusesReady: campusDirectory.loaded });
+        renderCampusHeader();
+        return true;
+      } catch (error) {
+        campusDirectory.markLoadFailed(error);
+        syncCoordinator.setReadiness({ campusesReady: false });
+        renderCampusHeader();
+        throw error;
+      }
+    }
+
+    async function fetchPlacesForCampus() {
+      const requestId = ++placeLoadRequestId;
+      const campusId = campusDirectory.getIdBySlug(state.campusSlug);
+
+      if (!campusId) {
+        places = [];
+        placesLoadState = {
+          status: "error",
+          source: "error",
+          savedAt: null,
+          errorMessage:
+            campusDirectory.loadError?.message ||
+            "Không thể tải danh sách trường từ máy chủ UniGo. Vui lòng bấm Thử lại.",
+        };
         renderPlaces();
-        showToast(error.message || "Không thể đồng bộ địa điểm yêu thích");
+        return;
+      }
+
+      const sortMap = { near: "nearest", cheap: "cheap", rating: "rating", open: "nearest" };
+      const filters = {
+        campusId,
+        category: CATEGORY_API_MAP[state.category],
+        subcategory: state.subcategory || undefined,
+        maxDistance: state.distance === "all" ? undefined : state.distance,
+        budgetRange: state.budget || undefined,
+        q: state.search.trim() || undefined,
+        sort: sortMap[state.sort] || "nearest",
+        limit: 100,
+      };
+
+      placesLoadState = { status: "loading", source: "idle", savedAt: null, errorMessage: "" };
+      renderPlaceSkeletons();
+
+      try {
+        const result = await apiClient.loadPlaces(filters);
+        if (requestId !== placeLoadRequestId) return;
+        places = result.places.filter(isApprovedPlace);
+        if (result.source === "cache") {
+          placesLoadState = {
+            status: "cache",
+            source: "cache",
+            savedAt: result.savedAt,
+            errorMessage: result.error?.message || "",
+          };
+        } else {
+          placesLoadState = {
+            status: "ok",
+            source: "api",
+            savedAt: result.savedAt,
+            errorMessage: "",
+          };
+        }
+        renderPlaces();
+        renderPlanner();
+      } catch (error) {
+        if (requestId !== placeLoadRequestId) return;
+        places = [];
+        placesLoadState = {
+          status: "error",
+          source: "error",
+          savedAt: null,
+          errorMessage:
+            error?.message ||
+            "Không thể kết nối đến máy chủ UniGo lúc này. Vui lòng kiểm tra mạng và bấm Thử lại.",
+        };
+        renderPlaces();
+        renderPlanner();
+      }
+    }
+
+    async function retryLoadPlaces() {
+      const hadCampusesBefore = campusDirectory.loaded;
+      if (!hadCampusesBefore) {
+        try {
+          await configureCampuses();
+          if (apiClient.isAuthenticated) {
+            await restoreAccountData(syncCoordinator.sessionVersion);
+          }
+        } catch (error) {
+          places = [];
+          placesLoadState = {
+            status: "error",
+            source: "error",
+            savedAt: null,
+            errorMessage: error?.message || "Không thể tải danh sách trường. Vui lòng thử lại.",
+          };
+          renderPlaces();
+          return;
+        }
+      }
+      await fetchPlacesForCampus();
+    }
+
+    async function restoreAccountData(sessionVersion) {
+      if (campusesInitPromise) {
+        await campusesInitPromise.catch(() => {});
+      }
+      if (sessionVersion !== syncCoordinator.sessionVersion) return;
+
+      const [favorites, plansResponse] = await Promise.all([
+        apiClient.listFavorites(),
+        apiClient.listPlans(),
+      ]);
+
+      if (sessionVersion !== syncCoordinator.sessionVersion) return;
+
+      state.favorites = new Set((favorites || []).map((favorite) => String(favorite.placeId)));
+      const { latestCampusSlug } = plannerStore.hydrateFromServerPlans(
+        plansResponse?.data || [],
+        campusDirectory,
+      );
+
+      let campusChanged = false;
+      if (latestCampusSlug && latestCampusSlug !== state.campusSlug) {
+        state.campusSlug = latestCampusSlug;
+        campusChanged = true;
+      }
+
+      syncCoordinator.setReadiness({
+        campusesReady: campusDirectory.loaded,
+        accountReady: true,
       });
-    } else {
-      showToast(state.favorites.has(id) ? "Đã lưu địa điểm yêu thích ♥" : "Đã bỏ lưu địa điểm");
+
+      renderCampusHeader();
+      renderPlaces();
+      renderPlanner();
+      if (campusChanged) {
+        fetchPlacesForCampus();
+      }
     }
-    return;
-  }
-  const addButton = event.target.closest("[data-add]");
-  if (addButton) {
-    const id = String(addButton.dataset.add);
-    if (state.selected.has(id)) {
-      state.selected.delete(id);
-      showToast("Đã bỏ địa điểm khỏi dự toán");
-    } else {
-      state.selected.add(id);
+
+    function updateAccountUI(user) {
+      const button = doc.querySelector("#account-button");
+      const form = doc.querySelector("#auth-form");
+      const loggedIn = Boolean(user);
+      button.textContent = loggedIn ? `Hi, ${user.displayName || user.email.split("@")[0]}` : "Đăng nhập";
+      button.setAttribute("aria-label", loggedIn ? `Tài khoản ${user.displayName || user.email}` : "Đăng nhập");
+      button.title = loggedIn ? user.email : "Đăng nhập";
+      doc.querySelector("#auth-title").textContent = loggedIn
+        ? `Xin chào, ${user.displayName || user.email}`
+        : authMode === "login"
+          ? "Chào mừng bạn trở lại"
+          : "Tạo tài khoản UniGo";
+      doc.querySelector("#auth-description").textContent = loggedIn
+        ? `Đang đồng bộ bằng ${user.email}`
+        : "Đăng nhập để đồng bộ quán yêu thích và kèo đi chơi.";
+      const submit = doc.querySelector("#auth-submit");
+      submit.textContent = authMode === "login" ? "Đăng nhập" : "Tạo tài khoản";
+      submit.disabled = false;
+      const authError = doc.querySelector("#auth-error");
+      if (authError) {
+        authError.hidden = true;
+        authError.textContent = "";
+      }
+      doc.querySelector("#auth-mode-toggle").hidden = loggedIn;
+      doc.querySelector("#auth-logout").hidden = !loggedIn;
+      const nameInput = form.elements.displayName;
+      nameInput.closest("label").hidden = loggedIn || authMode === "login";
+      form.hidden = loggedIn;
+    }
+
+    function renderCombos(combos, offline = false) {
+      suggestedCombos = combos;
+      const container = doc.querySelector("#combo-results");
+      if (!combos.length) {
+        container.innerHTML = `<p class="combo-empty">Chưa tìm được combo vừa ngân sách. Hãy tăng mức dự toán nhé.</p>`;
+        container.hidden = false;
+        return;
+      }
+      container.innerHTML = `${offline ? `<p class="combo-offline">Gợi ý nhanh từ dữ liệu đã duyệt đang có trên thiết bị.</p>` : ""}
+        ${combos
+          .map(
+            (combo, index) => `
+          <article class="combo-card">
+            <div class="combo-card-heading"><b>${escapeHtml(combo.title || `Combo ${index + 1}`)}</b><span>★ ${isFiniteNumber(combo.rating) && combo.rating > 0 ? escapeHtml(combo.rating.toFixed(1)) : "Chưa cập nhật"}</span></div>
+            <div class="combo-place-names">${combo.places.map((place) => escapeHtml(place.name)).join(" + ")}</div>
+            <div class="combo-price">~${money(combo.estimatedTotalPerPerson)} <span>/ người</span></div>
+            <button type="button" class="combo-add" data-combo-index="${index}">Thêm cả kèo này</button>
+          </article>`,
+          )
+          .join("")}`;
+      container.hidden = false;
+    }
+
+    function createOfflineCombos() {
+      const plan = plannerStore.getPlan(state.campusSlug);
+      const budget = plan.target;
+      const transport = plan.transportPerPerson;
+      const approvedPriced = places.filter(
+        (place) => isApprovedPlace(place) && isFiniteNumber(place.price) && place.price + transport <= budget,
+      );
+      const mains = approvedPriced.filter((place) => ["Ăn uống", "Ăn vặt"].includes(place.category));
+      const sides = approvedPriced.filter((place) => ["Cà phê", "Vui chơi", "Giải trí"].includes(place.category));
+      const combos = [];
+      for (const main of mains) {
+        if (combos.length >= 5) break;
+        const side = sides.find((place) => place.id !== main.id && main.price + place.price + transport <= budget);
+        const chosen = side ? [main, side] : [main];
+        const ratings = chosen.map((p) => p.rating).filter(isFiniteNumber);
+        combos.push({
+          title: side ? "Kèo ăn uống & đi chơi" : "Kèo vừa ví",
+          places: chosen,
+          estimatedTotalPerPerson: chosen.reduce((sum, place) => sum + place.price, transport),
+          rating: ratings.length ? ratings.reduce((s, r) => s + r, 0) / ratings.length : null,
+        });
+      }
+      return combos;
+    }
+
+    async function suggestCombos() {
+      const button = doc.querySelector("#suggest-combo");
+      const campusId = campusDirectory.getIdBySlug(state.campusSlug);
+      if (!campusId) {
+        showToast("Chưa tải được danh sách trường. Vui lòng bấm Thử lại trước khi gợi ý combo.");
+        return;
+      }
+      const plan = plannerStore.getPlan(state.campusSlug);
+      button.disabled = true;
+      button.textContent = "Đang tính combo…";
+      try {
+        const response = await apiClient.getCombos({
+          campusId,
+          people: plan.people,
+          budgetPerPerson: plan.target,
+        });
+        renderCombos(response.data || [], false);
+      } catch (error) {
+        if (error.backendUnavailable && places.length > 0) {
+          renderCombos(createOfflineCombos(), true);
+        } else {
+          showToast(error.message || "Không thể lấy gợi ý combo");
+        }
+      } finally {
+        button.disabled = false;
+        button.textContent = "✦ Gợi ý combo vừa ví";
+      }
+    }
+
+    let wasAuthenticated = false;
+    apiClient.onAuthChange((user) => {
+      const justLoggedOut = wasAuthenticated && !user;
+      wasAuthenticated = Boolean(user);
+      const sessionVersion = syncCoordinator.bumpSession(user);
+      updateAccountUI(user);
+
+      if (user) {
+        restoreAccountData(sessionVersion)
+          .then(() => {
+            if (sessionVersion === syncCoordinator.sessionVersion) {
+              showToast("Đã đồng bộ tài khoản UniGo");
+            }
+          })
+          .catch((error) => {
+            if (sessionVersion === syncCoordinator.sessionVersion) {
+              syncCoordinator.setReadiness({ accountReady: false });
+              showToast(error.message || "Không thể tải dữ liệu tài khoản");
+            }
+          });
+      } else if (justLoggedOut) {
+        loadGuestData();
+        renderCampusHeader();
+        renderPlaces();
+        renderPlanner();
+        fetchPlacesForCampus();
+      }
+    });
+
+    function updateCategoryTabs() {
+      doc.querySelectorAll(".category-tab").forEach((tab) => {
+        const isActive = tab.dataset.category === state.category;
+        tab.classList.toggle("active", isActive);
+        if (tab.hasAttribute("aria-haspopup")) {
+          tab.setAttribute("aria-expanded", String(isActive && !doc.querySelector("#category-popover").hidden));
+        }
+      });
+      doc.querySelectorAll(".subcategory-chip").forEach((chip) => {
+        chip.classList.toggle("selected", chip.dataset.subcategory === state.subcategory);
+        chip.setAttribute("aria-pressed", String(chip.dataset.subcategory === state.subcategory));
+      });
+    }
+
+    function closeCategoryPopover() {
+      const popover = doc.querySelector("#category-popover");
+      popover.hidden = true;
+      popoverOpenedByHover = false;
+      clickedPopoverCategory = "";
+      doc.querySelectorAll(".category-tab[aria-haspopup]").forEach((tab) => tab.setAttribute("aria-expanded", "false"));
+      clearTimeout(closeCategoryPopover.timer);
+    }
+
+    function openCategoryPopover(category, openedByHover = false) {
+      const popover = doc.querySelector("#category-popover");
+      const options = SUBCATEGORY_OPTIONS[category];
+      if (!options) return closeCategoryPopover();
+      const tab = doc.querySelector(`.category-tab[data-category="${category}"]`);
+      const nav = doc.querySelector(".category-nav");
+      const navRect = nav.getBoundingClientRect();
+      const tabRect = tab.getBoundingClientRect();
+      const panelWidth = Math.min(336, nav.clientWidth - 16);
+      const left = Math.max(8, Math.min(nav.clientWidth - panelWidth - 8, tabRect.left - navRect.left));
+      popover.style.setProperty("--popover-left", `${left}px`);
+      popover.style.width = `${panelWidth}px`;
+      doc.querySelector("#popover-title").textContent =
+        category === "Ăn uống" ? "Ăn gì hôm nay?" : "Cà phê & góc học";
+      doc.querySelector("#subcategory-list").innerHTML = `
+        <button class="subcategory-chip ${state.subcategory ? "" : "selected"}" type="button" data-subcategory="">Tất cả ${category.toLocaleLowerCase("vi")}</button>
+        ${options
+          .map(
+            (option, index) =>
+              `<button class="subcategory-chip ${state.subcategory === option ? "selected" : ""}" type="button" data-subcategory="${escapeHtml(option)}" aria-pressed="${state.subcategory === option}"><span aria-hidden="true">${category === "Ăn uống" ? ["♨", "◉", "♧"][index] : ["◌", "✳", "▤"][index]}</span>${escapeHtml(option)}</button>`,
+          )
+          .join("")}`;
+      popover.hidden = false;
+      popoverOpenedByHover = openedByHover;
+      doc.querySelectorAll(".category-tab[aria-haspopup]").forEach((item) => item.setAttribute("aria-expanded", String(item === tab)));
+    }
+
+    async function openDetails(id) {
+      const reqId = ++detailModalRequestId;
+      let place =
+        places.find((item) => String(item.id) === String(id)) ||
+        plannerStore.getPlanPlaceById(state.campusSlug, id);
+      if (!place) return;
+      if (place._source === "api") {
+        try {
+          const fresh = await apiClient.getPlace(place.id);
+          if (reqId !== detailModalRequestId) return;
+          if (fresh && isApprovedPlace(fresh)) place = fresh;
+        } catch (error) {
+          if (reqId !== detailModalRequestId) return;
+          if (!error.backendUnavailable) showToast(error.message || "Không thể tải chi tiết địa điểm");
+        }
+      }
+
+      const modal = doc.querySelector("#modal-backdrop");
+      const alreadyAdded = plannerStore.hasSelected(state.campusSlug, place.id);
+      const campus = campusDirectory.getBySlug(state.campusSlug);
+      const mapsUrl = buildMapsUrl(place);
+      const photo = renderPhotoBlock(place, "modal-photo");
+      const openStatus = formatOpenStatus(place.open);
+      const isSeed = place.sourceType === "seed";
+      const ratingDisplay = isFiniteNumber(place.rating)
+        ? `★ ${escapeHtml(formatRating(place.rating))}${isFiniteNumber(place.reviewsCount) ? ` <span style="color:#9a9f96;font-weight:400">(${escapeHtml(place.reviewsCount)})</span>` : ""}`
+        : `★ Chưa cập nhật`;
+      const menuHtml = (place.menu || []).length
+        ? place.menu
+            .map(([name, price]) => `<div class="menu-row"><span>${escapeHtml(name)}</span><b>${escapeHtml(price)}</b></div>`)
+            .join("")
+        : `<p class="modal-empty-menu">Chi phí tham khảo: <b>${escapeHtml(formatPrice(place.price))}</b> · Thực đơn chi tiết chưa cập nhật.</p>`;
+
+      doc.querySelector("#modal-content").innerHTML = `
+        <div class="${photo.className}" style="${photo.style}">
+          ${photo.isPlaceholder ? `<span class="photo-illustrative-badge">Ảnh minh họa</span>` : ""}
+        </div>
+        <div class="modal-body">
+          <div class="modal-category-row">
+            <span class="modal-category">${escapeHtml(place.category)} · ${escapeHtml(formatDistance(place.distance))} từ cổng trường</span>
+            ${isSeed ? `<span class="seed-badge">Dữ liệu minh họa</span>` : ""}
+          </div>
+          <div class="modal-title-row"><h2 id="modal-title">${escapeHtml(place.name)}</h2><span class="modal-rating">${ratingDisplay}</span></div>
+          <p class="modal-summary">${escapeHtml(formatAddress(place.address))}</p>
+          <div class="modal-facts">
+            <div class="modal-fact">Trạng thái<b style="color:${openStatus.color}">${escapeHtml(openStatus.modalLabel)}</b></div>
+            <div class="modal-fact">Giờ hoạt động<b>${escapeHtml(formatHours(place.hours))}</b></div>
+            <div class="modal-fact">Chi phí ước tính<b>${escapeHtml(formatPrice(place.price))} / người</b></div>
+            <div class="modal-fact">Khoảng cách<b>${escapeHtml(formatDistance(place.distance))}</b></div>
+          </div>
+          <h3>Chi phí dự kiến <span style="color:#92978e;font-weight:500;font-size:10px">(tham khảo)</span></h3>
+          ${menuHtml}
+          <h3>Vị trí trên bản đồ</h3>
+          <div id="leaflet-map" class="modal-map"></div>
+          <div class="modal-actions">
+            <a href="${mapsUrl}" target="_blank" rel="noopener" class="modal-maps-link">Chỉ đường Google Maps ↗</a>
+            <button class="modal-add" type="button" data-modal-add="${escapeHtml(place.id)}">${alreadyAdded ? "✓ Đã có trong dự toán" : "+ Thêm vào dự toán"}</button>
+          </div>
+        </div>`;
+
+      modal.hidden = false;
+      doc.body.style.overflow = "hidden";
+      doc.querySelector("#modal-close").focus();
+
+      if (leafletMapInstance) {
+        try {
+          leafletMapInstance.remove();
+        } catch {
+          // Ignore Leaflet cleanup errors.
+        }
+        leafletMapInstance = null;
+      }
+
+      const mapContainer = doc.querySelector("#leaflet-map");
+      if (!hasValidCoords(place)) {
+        mapContainer.innerHTML = `<div class="map-fallback">Chưa cập nhật tọa độ bản đồ cho địa điểm này.</div>`;
+        return;
+      }
+      if (!root.L || typeof root.L.map !== "function") {
+        mapContainer.innerHTML = `<div class="map-fallback">Không thể tải bản đồ tương tác lúc này. Bạn vẫn có thể xem thông tin quán hoặc mở chỉ đường Google Maps.</div>`;
+        return;
+      }
+
+      try {
+        leafletMapInstance = root.L.map("leaflet-map").setView([place.lat, place.lng], 15);
+        root.L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", {
+          attribution: "© OpenStreetMap",
+        }).addTo(leafletMapInstance);
+        const popup = doc.createElement("div");
+        const title = doc.createElement("strong");
+        title.textContent = place.name;
+        popup.append(title, doc.createElement("br"), doc.createTextNode(formatAddress(place.address)));
+        root.L.marker([place.lat, place.lng]).addTo(leafletMapInstance).bindPopup(popup).openPopup();
+        if (campus && hasValidCoords(campus)) {
+          root.L.circleMarker([campus.lat, campus.lng], { radius: 6, color: "#e87950" })
+            .addTo(leafletMapInstance)
+            .bindPopup(`Cổng ${campus.name}`);
+        }
+      } catch {
+        leafletMapInstance = null;
+        mapContainer.innerHTML = `<div class="map-fallback">Không thể hiển thị bản đồ tương tác lúc này. Bạn vẫn có thể mở chỉ đường Google Maps.</div>`;
+      }
+    }
+
+    function closeDetails() {
+      detailModalRequestId += 1;
+      if (leafletMapInstance) {
+        try {
+          leafletMapInstance.remove();
+        } catch {
+          // Always allow modal to close cleanly even if Leaflet fails.
+        }
+        leafletMapInstance = null;
+      }
+      doc.querySelector("#modal-backdrop").hidden = true;
+      doc.body.style.overflow = "";
+    }
+
+    // --- Event Listeners ---
+    doc.querySelector("#category-list").addEventListener("click", (event) => {
+      const tab = event.target.closest("[data-category]");
+      if (!tab) return;
+      const category = tab.dataset.category;
+      const isPopoverCategory = Object.prototype.hasOwnProperty.call(SUBCATEGORY_OPTIONS, category);
+      const isOpenForCategory =
+        !doc.querySelector("#category-popover").hidden && tab.getAttribute("aria-expanded") === "true";
+      const shouldClose = isPopoverCategory && isOpenForCategory && clickedPopoverCategory === category;
+      if (state.category !== category) state.subcategory = "";
+      state.category = category;
+      if (!isPopoverCategory || shouldClose) closeCategoryPopover();
+      else {
+        openCategoryPopover(category);
+        clickedPopoverCategory = category;
+      }
+      updateCategoryTabs();
+      fetchPlacesForCampus();
+    });
+
+    doc.querySelector("#category-list").addEventListener("pointerover", (event) => {
+      if (event.pointerType === "touch") return;
+      const tab = event.target.closest(".category-tab[aria-haspopup]");
+      if (!tab || tab.getAttribute("aria-expanded") === "true") return;
+      clearTimeout(closeCategoryPopover.timer);
+      openCategoryPopover(tab.dataset.category, true);
+    });
+    doc.querySelector(".category-nav").addEventListener("pointerleave", (event) => {
+      if (event.pointerType === "touch") return;
+      closeCategoryPopover.timer = setTimeout(closeCategoryPopover, 180);
+    });
+    doc.querySelector("#category-popover").addEventListener("pointerenter", () =>
+      clearTimeout(closeCategoryPopover.timer),
+    );
+    doc.addEventListener("pointerdown", (event) => {
+      if (!event.target.closest(".category-nav")) closeCategoryPopover();
+    });
+    doc.querySelector("#category-popover").addEventListener("click", (event) => {
+      const chip = event.target.closest("[data-subcategory]");
+      if (!chip) return;
+      state.subcategory = chip.dataset.subcategory;
+      const openTab = doc.querySelector(".category-tab[aria-expanded='true']");
+      if (openTab) state.category = openTab.dataset.category;
+      updateCategoryTabs();
+      fetchPlacesForCampus();
+    });
+    root.addEventListener("resize", () => {
+      const openTab = doc.querySelector(".category-tab[aria-expanded='true']");
+      if (openTab) openCategoryPopover(openTab.dataset.category, popoverOpenedByHover);
+    });
+    doc.querySelector(".popover-close").addEventListener("click", closeCategoryPopover);
+
+    doc.addEventListener("keydown", (event) => {
+      if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "k") {
+        event.preventDefault();
+        const searchInput = doc.querySelector("#search-input");
+        doc.querySelector(".search-box").classList.add("mobile-open");
+        searchInput.focus();
+        searchInput.select();
+        return;
+      }
+      if (event.key === "Escape" && !doc.querySelector("#category-popover").hidden) {
+        closeCategoryPopover();
+        doc.querySelector(`.category-tab[data-category="${state.category}"]`)?.focus();
+      }
+      if (event.key === "Escape" && !doc.querySelector("#modal-backdrop").hidden) closeDetails();
+      if (event.key === "Escape" && !doc.querySelector("#auth-backdrop").hidden) {
+        doc.querySelector("#auth-backdrop").hidden = true;
+        doc.body.style.overflow = "";
+      }
+    });
+
+    doc.querySelector(".filters").addEventListener("click", (event) => {
+      const pill = event.target.closest(".filter-pill");
+      if (!pill) return;
+      const group = pill.closest("[data-filter]");
+      const filter = group.dataset.filter;
+      const value = pill.dataset.value;
+      if (filter === "distance") {
+        state.distance = value;
+        group.querySelectorAll(".filter-pill").forEach((item) => item.classList.toggle("selected", item === pill));
+      } else {
+        state.budget = state.budget === value ? "" : value;
+        group
+          .querySelectorAll(".filter-pill")
+          .forEach((item) => item.classList.toggle("selected", item === pill && state.budget !== ""));
+      }
+      fetchPlacesForCampus();
+    });
+
+    doc.querySelector("#search-input").addEventListener("input", (event) => {
+      state.search = event.target.value;
+      clearTimeout(searchDebounceTimer);
+      renderPlaces();
+      searchDebounceTimer = setTimeout(() => {
+        if (state.search.trim().length >= 2 || state.search.trim() === "") {
+          fetchPlacesForCampus();
+        }
+      }, 300);
+    });
+
+    doc.querySelector("#sort-select").addEventListener("change", (event) => {
+      state.sort = event.target.value;
+      fetchPlacesForCampus();
+    });
+
+    doc.querySelector("#retry-places").addEventListener("click", () => {
+      retryLoadPlaces();
+    });
+
+    doc.querySelector("#retry-plan-sync").addEventListener("click", () => {
+      syncCoordinator.syncNow(state.campusSlug);
+    });
+
+    doc.querySelector("#people-minus").addEventListener("click", () => {
+      const plan = plannerStore.getPlan(state.campusSlug);
+      if (plannerStore.setPeople(state.campusSlug, plan.people - 1)) {
+        updatePlanView();
+      }
+    });
+
+    doc.querySelector("#people-plus").addEventListener("click", () => {
+      const plan = plannerStore.getPlan(state.campusSlug);
+      if (plannerStore.setPeople(state.campusSlug, plan.people + 1)) {
+        updatePlanView();
+      }
+    });
+
+    doc.querySelector("#budget-slider").addEventListener("input", (event) => {
+      if (plannerStore.setTarget(state.campusSlug, Number(event.target.value))) {
+        saveGuestState();
+        renderPlanner();
+        syncCoordinator.scheduleSync(state.campusSlug);
+      }
+    });
+
+    doc.querySelector("#clear-plan").addEventListener("click", () => {
+      if (!plannerStore.clearPlan(state.campusSlug)) return;
+      updatePlanView();
+      showToast("Đã xóa toàn bộ dự toán");
+    });
+
+    doc.querySelector("#browse-places").addEventListener("click", () => {
+      doc.querySelector("#places-grid").scrollIntoView({ behavior: "smooth", block: "start" });
+    });
+
+    doc.querySelector("#budget-focus").addEventListener("click", () => {
+      planner.scrollIntoView({ behavior: "smooth", block: "center" });
+      planner.classList.add("planner-highlight");
+      setTimeout(() => planner.classList.remove("planner-highlight"), 1000);
+    });
+
+    doc.querySelector("#map-link").addEventListener("click", () => {
+      const firstPlace = visiblePlaces()[0];
+      if (firstPlace) openDetails(firstPlace.id);
+      else showToast("Hãy chọn địa điểm để xem vị trí nhé");
+    });
+
+    doc.querySelector("#reset-filters").addEventListener("click", () => {
+      state.category = "Tất cả";
+      state.subcategory = "";
+      state.distance = "all";
+      state.budget = "";
+      state.search = "";
+      doc.querySelector("#search-input").value = "";
+      closeCategoryPopover();
+      updateCategoryTabs();
+      doc
+        .querySelectorAll(".filter-pill")
+        .forEach((pill) => pill.classList.toggle("selected", pill.dataset.value === "all"));
+      fetchPlacesForCampus();
+    });
+
+    doc.querySelector("#load-more").addEventListener("click", () =>
+      showToast(`Đang hiển thị tất cả ${visiblePlaces().length} địa điểm tìm được ✦`),
+    );
+
+    grid.addEventListener("click", (event) => {
+      const favorite = event.target.closest("[data-favorite]");
+      if (favorite) {
+        const id = String(favorite.dataset.favorite);
+        const wasFavorite = state.favorites.has(id);
+        if (wasFavorite) state.favorites.delete(id);
+        else state.favorites.add(id);
+        saveGuestState();
+        renderPlaces();
+        if (apiClient.isAuthenticated) {
+          const capturedSession = syncCoordinator.sessionVersion;
+          const reqVer = (favoriteRequestVersionById.get(id) || 0) + 1;
+          favoriteRequestVersionById.set(id, reqVer);
+          apiClient
+            .setFavorite(id, !wasFavorite)
+            .then(() => {
+              if (capturedSession !== syncCoordinator.sessionVersion) return;
+              if (favoriteRequestVersionById.get(id) !== reqVer) return;
+              showToast(!wasFavorite ? "Đã đồng bộ địa điểm yêu thích ♥" : "Đã bỏ lưu địa điểm");
+            })
+            .catch((error) => {
+              if (capturedSession !== syncCoordinator.sessionVersion) return;
+              if (favoriteRequestVersionById.get(id) !== reqVer) return;
+              if (wasFavorite) state.favorites.add(id);
+              else state.favorites.delete(id);
+              renderPlaces();
+              showToast(error.message || "Không thể đồng bộ địa điểm yêu thích");
+            });
+        } else {
+          showToast(state.favorites.has(id) ? "Đã lưu địa điểm yêu thích ♥" : "Đã bỏ lưu địa điểm");
+        }
+        return;
+      }
+
+      const addButton = event.target.closest("[data-add]");
+      if (addButton) {
+        const id = String(addButton.dataset.add);
+        if (plannerStore.hasSelected(state.campusSlug, id)) {
+          plannerStore.removePlace(state.campusSlug, id);
+          showToast("Đã bỏ địa điểm khỏi dự toán");
+        } else {
+          const place = places.find((item) => String(item.id) === id);
+          if (!place) return;
+          plannerStore.addPlace(state.campusSlug, place);
+          showToast("Đã thêm vào dự toán buổi đi ✦");
+        }
+        updatePlanView();
+        return;
+      }
+
+      const detail = event.target.closest("[data-detail]");
+      const card = event.target.closest("[data-place-id]");
+      if (detail || card) openDetails((detail || card).dataset.detail || card.dataset.placeId);
+    });
+
+    grid.addEventListener("keydown", (event) => {
+      if ((event.key === "Enter" || event.key === " ") && event.target.matches(".place-card")) {
+        event.preventDefault();
+        openDetails(event.target.dataset.placeId);
+      }
+    });
+
+    doc.querySelector("#planned-list").addEventListener("click", (event) => {
+      const remove = event.target.closest("[data-remove]");
+      if (!remove) return;
+      if (plannerStore.removePlace(state.campusSlug, remove.dataset.remove)) {
+        updatePlanView();
+      }
+    });
+
+    doc.querySelector("#modal-content").addEventListener("click", (event) => {
+      if (event.target.closest("[data-close-modal]")) {
+        closeDetails();
+        return;
+      }
+      const add = event.target.closest("[data-modal-add]");
+      if (!add) return;
+      const id = String(add.dataset.modalAdd);
+      if (plannerStore.hasSelected(state.campusSlug, id)) {
+        closeDetails();
+        planner.scrollIntoView({ behavior: "smooth", block: "center" });
+        return;
+      }
+      const place =
+        places.find((item) => String(item.id) === id) ||
+        plannerStore.getPlanPlaceById(state.campusSlug, id);
+      if (!place) return;
+      plannerStore.addPlace(state.campusSlug, place);
+      updatePlanView();
+      closeDetails();
       showToast("Đã thêm vào dự toán buổi đi ✦");
-    }
-    updateView();
-    return;
-  }
-  const detail = event.target.closest("[data-detail]");
-  const card = event.target.closest("[data-place-id]");
-  if (detail || card) openDetails((detail || card).dataset.detail || card.dataset.placeId);
-});
+    });
 
-grid.addEventListener("keydown", (event) => {
-  if ((event.key === "Enter" || event.key === " ") && event.target.matches(".place-card")) {
-    event.preventDefault();
-    openDetails(event.target.dataset.placeId);
-  }
-});
-document.querySelector("#planned-list").addEventListener("click", (event) => {
-  const remove = event.target.closest("[data-remove]");
-  if (!remove) return;
-  state.selected.delete(String(remove.dataset.remove));
-  updateView();
-});
-document.querySelector("#modal-content").addEventListener("click", (event) => {
-  if (event.target.closest("[data-close-modal]")) {
-    closeDetails();
-    return;
-  }
-  const add = event.target.closest("[data-modal-add]");
-  if (!add) return;
-  const id = String(add.dataset.modalAdd);
-  if (state.selected.has(id)) {
-    closeDetails();
-    planner.scrollIntoView({ behavior: "smooth", block: "center" });
-    return;
-  }
-  state.selected.add(id);
-  updateView();
-  closeDetails();
-  showToast("Đã thêm vào dự toán buổi đi ✦");
-});
-document.querySelector("#modal-close").addEventListener("click", closeDetails);
-document.querySelector("#modal-backdrop").addEventListener("click", (event) => {
-  if (event.target.id === "modal-backdrop") closeDetails();
-});
-document.querySelector("#account-button").addEventListener("click", () => {
-  updateAccountUI(apiClient.user);
-  document.querySelector("#auth-backdrop").hidden = false;
-  document.body.style.overflow = "hidden";
-  if (!apiClient.isAuthenticated) document.querySelector("#auth-form").elements.email.focus();
-});
-document.querySelector("#auth-close").addEventListener("click", () => {
-  document.querySelector("#auth-backdrop").hidden = true;
-  document.body.style.overflow = "";
-});
-document.querySelector("#auth-backdrop").addEventListener("click", (event) => {
-  if (event.target.id === "auth-backdrop") {
-    event.currentTarget.hidden = true;
-    document.body.style.overflow = "";
-  }
-});
-document.querySelector("#auth-mode-toggle").addEventListener("click", () => {
-  authMode = authMode === "login" ? "register" : "login";
-  const form = document.querySelector("#auth-form");
-  form.reset();
-  form.elements.displayName.required = authMode === "register";
-  form.elements.password.autocomplete = authMode === "register" ? "new-password" : "current-password";
-  document.querySelector("#auth-mode-toggle").textContent = authMode === "login"
-    ? "Chưa có tài khoản? Đăng ký"
-    : "Đã có tài khoản? Đăng nhập";
-  updateAccountUI(null);
-});
-document.querySelector("#auth-form").addEventListener("submit", async (event) => {
-  event.preventDefault();
-  const form = event.currentTarget;
-  const submit = document.querySelector("#auth-submit");
-  submit.disabled = true;
-  try {
-    const credentials = {
-      displayName: form.elements.displayName.value.trim(),
-      email: form.elements.email.value.trim(),
-      password: form.elements.password.value,
-    };
-    if (authMode === "register") await apiClient.register(credentials);
-    else await apiClient.login(credentials);
-    document.querySelector("#auth-backdrop").hidden = true;
-    document.body.style.overflow = "";
-    showToast("Đăng nhập thành công, đang đồng bộ dữ liệu.");
-  } catch (error) {
-    showToast(error.message || "Không thể đăng nhập UniGo");
-  } finally {
-    submit.disabled = false;
-  }
-});
-document.querySelector("#auth-logout").addEventListener("click", async () => {
-  try {
-    await apiClient.logout();
-    document.querySelector("#auth-backdrop").hidden = true;
-    document.body.style.overflow = "";
-    showToast("Đã đăng xuất. Dữ liệu guest vẫn được giữ trên thiết bị.");
-  } catch (error) {
-    showToast(error.message || "Không thể đăng xuất");
-  }
-});
-document.querySelector("#suggest-combo").addEventListener("click", suggestCombos);
-document.querySelector("#combo-results").addEventListener("click", (event) => {
-  const button = event.target.closest("[data-combo-index]");
-  if (!button) return;
-  const combo = suggestedCombos[Number(button.dataset.comboIndex)];
-  if (!combo) return;
-  for (const place of combo.places) {
-    state.selected.add(String(place.id));
-    if (place._source === "api") activeApiPlaceIds.add(String(place.id));
-  }
-  updateView();
-  showToast("Đã thêm combo vào dự toán buổi đi ✦");
-});
-document.querySelector("#mobile-search").addEventListener("click", () => {
-  const search = document.querySelector(".search-box");
-  search.classList.toggle("mobile-open");
-  if (search.classList.contains("mobile-open")) document.querySelector("#search-input").focus();
-});
-document.querySelector("#campus-select").addEventListener("change", (event) => {
-  state.campusIndex = event.target.selectedIndex;
-  const campus = CAMPUSES[state.campusIndex] || CAMPUSES[0];
-  document.querySelector(".eyebrow").innerHTML =
-    `<span class="live-dot"></span> GỢI Ý QUANH TRƯỜNG <span class="eyebrow-divider">/</span> ${campus.short}`;
-  fetchFreePlacesAroundCampus(state.campusIndex);
-});
+    doc.querySelector("#modal-close").addEventListener("click", closeDetails);
+    doc.querySelector("#modal-backdrop").addEventListener("click", (event) => {
+      if (event.target.id === "modal-backdrop") closeDetails();
+    });
 
-// Khởi chạy: render giao diện + tự động quét quán quanh trường mặc định
-document.querySelector("#auth-form").elements.displayName.required = false;
-updateAccountUI(null);
-renderPlanner();
-configureCampuses()
-  .catch((error) => {
-    if (!error.backendUnavailable) showToast(error.message || "Không thể tải danh sách trường");
-  })
-  .finally(() => fetchFreePlacesAroundCampus(state.campusIndex));
-apiClient.initializeAuth().catch((error) => {
-  showToast(error.message || "Không thể khôi phục phiên UniGo");
-});
+    doc.querySelector("#account-button").addEventListener("click", () => {
+      updateAccountUI(apiClient.user);
+      doc.querySelector("#auth-backdrop").hidden = false;
+      doc.body.style.overflow = "hidden";
+      if (!apiClient.isAuthenticated) doc.querySelector("#auth-form").elements.email.focus();
+    });
+
+    doc.querySelector("#auth-close").addEventListener("click", () => {
+      doc.querySelector("#auth-backdrop").hidden = true;
+      doc.body.style.overflow = "";
+    });
+
+    doc.querySelector("#auth-backdrop").addEventListener("click", (event) => {
+      if (event.target.id === "auth-backdrop") {
+        event.currentTarget.hidden = true;
+        doc.body.style.overflow = "";
+      }
+    });
+
+    doc.querySelector("#auth-mode-toggle").addEventListener("click", () => {
+      authMode = authMode === "login" ? "register" : "login";
+      const form = doc.querySelector("#auth-form");
+      form.reset();
+      form.elements.displayName.required = authMode === "register";
+      form.elements.password.autocomplete = authMode === "register" ? "new-password" : "current-password";
+      doc.querySelector("#auth-mode-toggle").textContent =
+        authMode === "login" ? "Chưa có tài khoản? Đăng ký" : "Đã có tài khoản? Đăng nhập";
+      updateAccountUI(null);
+    });
+
+    doc.querySelector("#auth-form").addEventListener("submit", async (event) => {
+      event.preventDefault();
+      syncCoordinator.cancelPending();
+      const form = event.currentTarget;
+      const submit = doc.querySelector("#auth-submit");
+      const authError = doc.querySelector("#auth-error");
+      if (submit.disabled) return;
+      submit.disabled = true;
+      submit.textContent = authMode === "login" ? "Đang đăng nhập…" : "Đang tạo tài khoản…";
+      if (authError) {
+        authError.hidden = true;
+        authError.textContent = "";
+      }
+      try {
+        const credentials = {
+          displayName: form.elements.displayName.value.trim(),
+          email: form.elements.email.value.trim(),
+          password: form.elements.password.value,
+        };
+        if (authMode === "register") await apiClient.register(credentials);
+        else await apiClient.login(credentials);
+        form.elements.password.value = "";
+        doc.querySelector("#auth-backdrop").hidden = true;
+        doc.body.style.overflow = "";
+        showToast("Đăng nhập thành công, đang đồng bộ dữ liệu.");
+      } catch (error) {
+        const message = error?.message || "Không thể đăng nhập UniGo";
+        if (authError) {
+          authError.textContent = message;
+          authError.hidden = false;
+        }
+        showToast(message);
+      } finally {
+        submit.disabled = false;
+        submit.textContent = authMode === "login" ? "Đăng nhập" : "Tạo tài khoản";
+      }
+    });
+
+    doc.querySelector("#auth-logout").addEventListener("click", async () => {
+      // Cancel pending debounce timer immediately before logout HTTP request starts.
+      syncCoordinator.cancelPending();
+      try {
+        await apiClient.logout();
+        doc.querySelector("#auth-backdrop").hidden = true;
+        doc.body.style.overflow = "";
+        showToast("Đã đăng xuất. Dữ liệu guest vẫn được giữ trên thiết bị.");
+      } catch (error) {
+        showToast(error.message || "Không thể đăng xuất");
+      }
+    });
+
+    doc.querySelector("#suggest-combo").addEventListener("click", suggestCombos);
+
+    doc.querySelector("#combo-results").addEventListener("click", (event) => {
+      const button = event.target.closest("[data-combo-index]");
+      if (!button) return;
+      const combo = suggestedCombos[Number(button.dataset.comboIndex)];
+      if (!combo) return;
+      for (const place of combo.places || []) {
+        if (isApprovedPlace(place)) {
+          plannerStore.addPlace(state.campusSlug, place);
+        }
+      }
+      updatePlanView();
+      showToast("Đã thêm combo vào dự toán buổi đi ✦");
+    });
+
+    doc.querySelector("#mobile-search").addEventListener("click", () => {
+      const search = doc.querySelector(".search-box");
+      search.classList.toggle("mobile-open");
+      if (search.classList.contains("mobile-open")) doc.querySelector("#search-input").focus();
+    });
+
+    doc.querySelector("#campus-select").addEventListener("change", (event) => {
+      const nextSlug = event.target.value;
+      if (!nextSlug || nextSlug === state.campusSlug) return;
+      syncCoordinator.onCampusSwitch();
+      state.campusSlug = nextSlug;
+      doc.querySelector("#combo-results").hidden = true;
+      saveGuestState();
+      renderCampusHeader();
+      renderPlanner();
+      fetchPlacesForCampus();
+    });
+
+    // --- Bootstrap ---
+    loadGuestData();
+    doc.querySelector("#auth-form").elements.displayName.required = false;
+    updateAccountUI(null);
+    renderCampusHeader();
+    renderPlanner();
+
+    campusesInitPromise = configureCampuses().catch((error) => {
+      if (!error.backendUnavailable) showToast(error.message || "Không thể tải danh sách trường");
+    });
+
+    campusesInitPromise.finally(() => {
+      fetchPlacesForCampus();
+    });
+
+    apiClient.initializeAuth().catch((error) => {
+      showToast(error.message || "Không thể khôi phục phiên UniGo");
+    });
+  }
+
+  if (typeof root.document !== "undefined" && root.document?.querySelector?.("#places-grid")) {
+    initBrowserApp();
+  }
+})(globalThis);

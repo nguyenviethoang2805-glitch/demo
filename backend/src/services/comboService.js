@@ -17,7 +17,7 @@ function comboRating(places) {
     .filter((place) => place.rating !== null && place.rating !== undefined && place.rating !== "")
     .map((place) => Number(place.rating))
     .filter(Number.isFinite);
-  if (!ratings.length) return 0;
+  if (!ratings.length) return null;
   return Number((ratings.reduce((sum, rating) => sum + rating, 0) / ratings.length).toFixed(1));
 }
 
@@ -65,7 +65,7 @@ function createComboSuggestions(places, budgetPerPerson, people, limit = 6) {
       items,
       cost: items.reduce((sum, place) => sum + place.normalizedPrice, 0) + TRANSPORT_ESTIMATE_PER_PERSON,
     }))
-    .sort((a, b) => b.items.length - a.items.length || comboRating(b.items) - comboRating(a.items) || a.cost - b.cost)
+    .sort((a, b) => b.items.length - a.items.length || (comboRating(b.items) ?? -1) - (comboRating(a.items) ?? -1) || a.cost - b.cost)
     .filter(({ items }) => {
       const key = items.map((place) => place.id).sort().join(":");
       if (seen.has(key)) return false;
