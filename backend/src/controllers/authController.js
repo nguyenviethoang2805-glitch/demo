@@ -3,15 +3,18 @@ import * as authService from "../services/authService.js";
 import { HttpError } from "../errors.js";
 import { requiredText } from "../validation.js";
 
-const cookieOptions = {
-  httpOnly: true,
-  secure: config.cookieSecure,
-  sameSite: config.cookieSameSite,
-  path: "/",
-};
+function getCookieOptions(req) {
+  const activeConfig = req.app?.locals?.config ?? config;
+  return {
+    httpOnly: true,
+    secure: activeConfig.cookieSecure,
+    sameSite: activeConfig.cookieSameSite,
+    path: "/",
+  };
+}
 
-function setAuthCookie(res, token) {
-  res.cookie("unigo_token", token, cookieOptions);
+function setAuthCookie(req, res, token) {
+  res.cookie("unigo_token", token, getCookieOptions(req));
 }
 
 export async function register(req, res) {
@@ -30,7 +33,7 @@ export async function register(req, res) {
   }
 
   const result = await authService.register({ displayName, email, password });
-  setAuthCookie(res, result.token);
+  setAuthCookie(req, res, result.token);
   return res.status(201).json({ user: result.user });
 }
 
@@ -44,11 +47,11 @@ export async function login(req, res) {
     throw new HttpError(400, "password must contain no more than 72 UTF-8 bytes.");
   }
   const result = await authService.login({ email, password });
-  setAuthCookie(res, result.token);
+  setAuthCookie(req, res, result.token);
   return res.json({ user: result.user });
 }
 
 export function logout(req, res) {
-  res.clearCookie("unigo_token", cookieOptions);
+  res.clearCookie("unigo_token", getCookieOptions(req));
   return res.status(204).end();
 }

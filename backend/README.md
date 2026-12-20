@@ -6,17 +6,18 @@ Node.js 20+, Express, and PostgreSQL API. The project root contains
 
 ```powershell
 Copy-Item .env.example .env
-npm.cmd install
+npm.cmd ci
+npm.cmd run db:init
 npm.cmd run dev
 ```
 
-Create a PostgreSQL database, then execute `database/postgresql/schema.sql` and
-`database/postgresql/seed.sql`. To load the optional OpenStreetMap candidate
-dataset, execute `database/postgresql/seed_osm_candidates.sql` after the campus
-seed. Existing databases should execute
-`database/postgresql/migrations/002_add_osm_place_metadata.sql`; if the database
-predates the user role field, also execute
-`database/postgresql/migrations/001_add_user_role.sql`. Public
+Create a PostgreSQL database and run `npm run db:init` (or execute
+`postgresql/schema.sql`, `postgresql/migrations/001_add_user_role.sql`, and
+`postgresql/migrations/002_add_osm_place_metadata.sql` from the repository root).
+Set `SEED_DEMO=true` before running `npm run db:init` to load the illustrative
+demo dataset (`postgresql/seed.sql`) once. To load the optional OpenStreetMap
+candidate dataset manually, execute `postgresql/seed_osm_candidates.sql` after
+the campus seed (it is never run automatically). Public
 registration always creates a `student`; to grant admin access, manually
 promote a trusted account in PostgreSQL:
 
@@ -38,22 +39,26 @@ For HTTPS deployments set `COOKIE_SECURE=true` and use an appropriate
 
 ## Render deployment
 
-This repository keeps the API under `backend/` while its `package.json` is at
-the repository root. In Render, leave **Root Directory** empty and use
-`npm install` as the build command. Both `npm start` and the existing start
-command `node src/server.js` are supported by the root entrypoint, which loads
-`backend/src/server.js`. Set the required database and authentication values in
-Render's environment settings before deploying.
+This repository keeps the API under `backend/` while its `package.json` and
+static UI files (`index.html`, `styles.css`, `apiClient.js`, `app.js`) live at
+the repository root. In Render, leave **Root Directory** empty, use `npm ci` as
+the build command, `npm run db:init && npm start` as the start command, and
+`/api/ready` as the health check path. The root `server.js` wrapper loads
+`./backend/src/server.js`. Configure the Supabase PostgreSQL `DATABASE_URL`,
+`DB_SSL=true`, `SEED_DEMO` (`true` for demo seeding, `false` otherwise), and
+`JWT_SECRET` in Render's environment settings before deploying. Render's
+`RENDER_EXTERNAL_URL` is automatically parsed and added to the CORS allowlist;
+localhost dev origins are excluded when `NODE_ENV=production`.
 
 ## Frontend integration
 
-The static UniGo page loads the root `apiClient.js` before `app.js`. The client
-uses `http://localhost:3000/api` by default; set
-`window.UNIGO_API_BASE = "https://api.example.com/api"` before those scripts in
-production. It requests `/api/places` first and only uses the guest
-`window.UNIGO_PLACES` data plus a 24-hour Nominatim cache when the API is
-unavailable. Nominatim cache entries are kept separately from guest planner
-state.
+The Express server serves the static UniGo UI allowlist (`/`, `/index.html`,
+`/styles.css`, `/apiClient.js`, `/app.js`) on the same origin as `/api/*`,
+without exposing other repository files. `index.html` loads `apiClient.js`
+before `app.js`. The client defaults to `/api` (same-origin) and only uses
+`http://localhost:3000/api` or `http://127.0.0.1:3000/api` during split-port
+local development; set `window.UNIGO_API_BASE = "https://api.example.com/api"`
+before those scripts if hosting the API separately.
 
 Auth state is restored from the `HttpOnly` cookie through `GET /api/auth/me`.
 Signed-in favorites and plans are read/written through the API. Guest favorites
@@ -88,6 +93,7 @@ The authenticated endpoints accept the `unigo_token` cookie or an
 | PATCH | `/api/admin/reviews/:id/moderate` | Admin | Approve or reject a review |
 | GET | `/api/combo?campusId=1&people=3&budgetPerPerson=150000` | Public | Suggest affordable place combos |
 | GET | `/api/health` | Public | Liveness check |
+| GET | `/api/ready` | Public | Readiness check (DB connectivity & required schema) |
 
 Place list query parameters:
 

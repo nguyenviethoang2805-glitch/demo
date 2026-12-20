@@ -1,1 +1,1 @@
-import "../backend/src/server.js";
+import "./backend/src/server.js";
