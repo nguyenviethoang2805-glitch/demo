@@ -1,0 +1,24 @@
+services:
+  - type: web
+    name: unigo-web-api
+    runtime: node
+    plan: free
+    buildCommand: npm install
+    startCommand: npm run db:init && npm start
+    healthCheckPath: /api/health
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: DATABASE_URL
+        fromDatabase:
+          name: unigo-postgres
+          property: connectionString
+      - key: JWT_SECRET
+        generateValue: true
+
+databases:
+  - name: unigo-postgres
+    databaseName: unigo
+    user: unigo
+    plan: free
+    postgresMajorVersion: "16"
