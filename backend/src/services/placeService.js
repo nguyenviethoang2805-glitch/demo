@@ -1,5 +1,6 @@
 import { randomBytes } from "node:crypto";
 import * as placesDb from "../db/places.js";
+import * as reviewsDb from "../db/reviews.js";
 import { HttpError } from "../errors.js";
 import {
   optionalText,
@@ -29,16 +30,16 @@ const categoryAliases = new Map([
 function parseBudgetRange(value) {
   if (value === undefined || value === "") return {};
   const ranges = {
-    under35: { maxBudget: 34999 },
-    "<35k": { maxBudget: 34999 },
+    under35: { maxBudgetExclusive: 35000 },
+    "<35k": { maxBudgetExclusive: 35000 },
     "35to70": { minBudget: 35000, maxBudget: 70000 },
     "35-70k": { minBudget: 35000, maxBudget: 70000 },
     "35k-70k": { minBudget: 35000, maxBudget: 70000 },
-    "70to150": { minBudget: 70001, maxBudget: 150000 },
-    "70-150k": { minBudget: 70001, maxBudget: 150000 },
-    "70k-150k": { minBudget: 70001, maxBudget: 150000 },
-    over150: { minBudget: 150001 },
-    ">150k": { minBudget: 150001 },
+    "70to150": { minBudgetExclusive: 70000, maxBudget: 150000 },
+    "70-150k": { minBudgetExclusive: 70000, maxBudget: 150000 },
+    "70k-150k": { minBudgetExclusive: 70000, maxBudget: 150000 },
+    over150: { minBudgetExclusive: 150000 },
+    ">150k": { minBudgetExclusive: 150000 },
   };
   const range = ranges[String(value).toLowerCase()];
   if (!range) throw new HttpError(400, "budgetRange must be under35, 35to70, 70to150, or over150.");
@@ -84,7 +85,12 @@ export async function getPlace(id) {
   const placeId = parseId(id);
   const place = await placesDb.findApprovedPlaceById(placeId);
   if (!place) throw new HttpError(404, "Place was not found.");
-  place.menuItems = await placesDb.listApprovedMenuItems(placeId);
+  const [menuItems, approvedReviews] = await Promise.all([
+    placesDb.listApprovedMenuItems(placeId),
+    reviewsDb.listApprovedReviews(placeId),
+  ]);
+  place.menuItems = menuItems;
+  place.approvedReviews = approvedReviews;
   return place;
 }
 

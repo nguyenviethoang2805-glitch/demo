@@ -14,6 +14,22 @@ export async function createReview({ placeId, userId, rating, body }) {
   return result.rows[0] ?? null;
 }
 
+export async function listApprovedReviews(placeId, limit = 50, offset = 0) {
+  const result = await pool.query(
+    `SELECT r.id, r.place_id AS "placeId",
+            r.user_id AS "userId", u.display_name AS "displayName",
+            r.rating, r.body, r.source_type AS "sourceType",
+            r.created_at AS "createdAt"
+     FROM reviews AS r
+     LEFT JOIN users AS u ON u.id = r.user_id
+     WHERE r.place_id = $1 AND r.moderation_status = 'approved'
+     ORDER BY r.created_at DESC, r.id DESC
+     LIMIT $2 OFFSET $3`,
+    [placeId, limit, offset],
+  );
+  return result.rows;
+}
+
 export async function listReviewsForModeration(status, limit, offset) {
   const result = await pool.query(
     `SELECT r.id, r.place_id AS "placeId", p.name AS "placeName",
@@ -49,6 +65,11 @@ export async function moderateReview(reviewId, status, adminId) {
       `UPDATE places
        SET rating = (
          SELECT ROUND(AVG(rating)::numeric, 1)
+         FROM reviews
+         WHERE place_id = $1 AND moderation_status = 'approved'
+       ),
+       reviews_count = (
+         SELECT COUNT(*)::integer
          FROM reviews
          WHERE place_id = $1 AND moderation_status = 'approved'
        ),

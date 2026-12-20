@@ -1,8 +1,7 @@
 (function attachUniGoApiClient(root) {
-  const NOMINATIM_CACHE_KEY = "unigo_nominatim_cache_v1";
+  const APPROVED_PLACES_CACHE_KEY = "unigo_approved_places_cache_v2";
+  const LEGACY_CACHE_KEYS = ["unigo_nominatim_cache_v1"];
   const CACHE_TTL_MS = 24 * 60 * 60 * 1000;
-  const memoryCache = new Map();
-  const defaultBaseUrl = () => `http://${root.location?.hostname === "127.0.0.1" ? "127.0.0.1" : "localhost"}:3000/api`;
   const categoryNames = {
     food: "Ăn uống",
     cafe: "Cà phê",
@@ -11,14 +10,87 @@
     entertainment: "Giải trí",
   };
 
+  const SPLIT_PORT_LOCAL_DEV_PORTS = new Set(["5500", "5173"]);
+
+  function isLocalDevHostname(hostname) {
+    return hostname === "localhost" || hostname === "127.0.0.1";
+  }
+
+  function isSplitPortLocalDev(loc) {
+    if (!loc) return false;
+    if (loc.protocol === "file:") return true;
+    if (loc.protocol === "https:") return false;
+    const hostname = typeof loc.hostname === "string" ? loc.hostname : "";
+    if (!isLocalDevHostname(hostname)) return false;
+    const port = loc.port === undefined || loc.port === null ? "" : String(loc.port);
+    return SPLIT_PORT_LOCAL_DEV_PORTS.has(port);
+  }
+
+  function defaultBaseUrl() {
+    const loc = root.location;
+    if (isSplitPortLocalDev(loc)) {
+      const host = loc.hostname === "127.0.0.1" ? "127.0.0.1" : "localhost";
+      return `http://${host}:3000/api`;
+    }
+    return "/api";
+  }
+
+  function normalizeBaseUrl(rawUrl) {
+    const trimmed = String(rawUrl || "").trim();
+    const normalized = trimmed.replace(/\/+$/, "");
+    return normalized || "/api";
+  }
+
+  function parseNullableNumber(value) {
+    if (value === null || value === undefined || value === "") return null;
+    const num = Number(value);
+    return Number.isFinite(num) ? num : null;
+  }
+
+  function parseNullableInteger(value) {
+    const num = parseNullableNumber(value);
+    return num === null ? null : Math.trunc(num);
+  }
+
+  function parseNullableText(value) {
+    if (typeof value !== "string") return null;
+    const trimmed = value.trim();
+    return trimmed.length ? trimmed : null;
+  }
+
+  function isApprovedPlace(place) {
+    if (!place || typeof place !== "object") return false;
+    const status = parseNullableText(place.moderationStatus ?? place.moderation_status);
+    return status === null || status === "approved";
+  }
+
+  function clearLegacyCaches() {
+    try {
+      const storage = root.localStorage;
+      if (!storage || typeof storage.removeItem !== "function") return;
+      for (const legacyKey of LEGACY_CACHE_KEYS) {
+        storage.removeItem(legacyKey);
+      }
+    } catch {
+      // Ignore storage access errors (e.g. private browsing restrictions).
+    }
+  }
+
   class UniGoApiClient {
-    constructor({ baseUrl = root.UNIGO_API_BASE || defaultBaseUrl(), fetchImpl = root.fetch?.bind(root) } = {}) {
-      this.baseUrl = baseUrl.replace(/\/+$/, "");
+    constructor({ baseUrl, fetchImpl = root.fetch?.bind(root) } = {}) {
+      const configuredBase =
+        typeof root.UNIGO_API_BASE === "string" && root.UNIGO_API_BASE.trim()
+          ? root.UNIGO_API_BASE.trim()
+          : undefined;
+      this.baseUrl = normalizeBaseUrl(baseUrl ?? configuredBase ?? defaultBaseUrl());
       this.fetchImpl = fetchImpl;
       this.user = null;
       this.planId = null;
-      this.lastPlaceLoadSource = "fallback";
+      this.lastPlaceLoadSource = "idle";
+      this.lastPlaceLoadSavedAt = null;
       this.authListeners = new Set();
+      this.memoryCache = new Map();
+      clearLegacyCaches();
     }
 
     get isAuthenticated() {
@@ -26,23 +98,24 @@
     }
 
     async request(path, { method = "GET", body, signal } = {}) {
-      if (!this.fetchImpl) throw new Error("Fetch is not available in this browser.");
+      if (!this.fetchImpl) throw new Error("Trình duyệt không hỗ trợ kết nối mạng (Fetch API).");
       let response;
       try {
         response = await this.fetchImpl(`${this.baseUrl}${path}`, {
           method,
           credentials: "include",
-          headers: body === undefined ? { Accept: "application/json" } : {
-            Accept: "application/json",
-            "Content-Type": "application/json",
-          },
+          headers: body === undefined
+            ? { Accept: "application/json" }
+            : {
+                Accept: "application/json",
+                "Content-Type": "application/json",
+              },
           body: body === undefined ? undefined : JSON.stringify(body),
           signal,
         });
       } catch (error) {
         const connectionError = new Error(
-          `Không kết nối được UniGo API tại ${this.baseUrl}. ` +
-          "Hãy khởi động PostgreSQL và backend (npm.cmd run dev), rồi thử lại.",
+          "Không thể kết nối đến máy chủ UniGo lúc này. Vui lòng kiểm tra kết nối mạng và bấm Thử lại.",
           { cause: error },
         );
         connectionError.name = "ApiConnectionError";
@@ -54,16 +127,18 @@
         this.setUser(null);
       }
       if (!response.ok) {
-        let message = `UniGo API request failed (${response.status}).`;
+        let message = `Yêu cầu tới UniGo thất bại (${response.status}).`;
         try {
           const payload = await response.json();
-          if (typeof payload.error === "string") message = payload.error;
+          if (typeof payload.error === "string" && payload.error.trim()) {
+            message = payload.error;
+          }
         } catch {
-          // Keep the HTTP status as an actionable error when the response is not JSON.
+          // Keep the HTTP status message when the response body is not JSON.
         }
         const error = new Error(message);
         error.status = response.status;
-        error.backendUnavailable = response.status === 404 || response.status >= 500;
+        error.backendUnavailable = response.status >= 500;
         throw error;
       }
       if (response.status === 204) return null;
@@ -112,33 +187,45 @@
 
     async logout() {
       await this.request("/auth/logout", { method: "POST" });
-      this.user = null;
       this.planId = null;
-      this.dispatchEvent(new CustomEvent("authchange", { detail: { user: null } }));
+      this.setUser(null);
     }
 
-    async loadPlaces(filters = {}, { fallbackPlaces = [], loadNominatim } = {}) {
+    async loadPlaces(filters = {}) {
+      const cacheKey = this.approvedPlacesCacheKey(filters);
       try {
         const response = await this.request(`/places${this.toQuery(filters)}`);
+        const places = (response.data || [])
+          .filter(isApprovedPlace)
+          .map((place) => ({ ...this.normalizePlace(place), _source: "api" }));
+        const savedAt = Date.now();
+        this.setApprovedPlacesCache(cacheKey, places, savedAt);
         this.lastPlaceLoadSource = "api";
+        this.lastPlaceLoadSavedAt = savedAt;
         return {
-          places: (response.data || []).map((place) => ({ ...this.normalizePlace(place), _source: "api" })),
+          places,
           source: "api",
+          savedAt,
+          error: null,
         };
       } catch (error) {
         if (!error.backendUnavailable) throw error;
-        this.lastPlaceLoadSource = "fallback";
-        const cacheKey = this.nominatimCacheKey(filters);
-        const cached = this.getNominatimCache(cacheKey);
-        if (cached) return { places: [...fallbackPlaces, ...cached], source: "cache" };
-        if (loadNominatim) {
-          const nominatimPlaces = await loadNominatim();
-          if (nominatimPlaces.length) {
-            this.setNominatimCache(cacheKey, nominatimPlaces);
-            return { places: [...fallbackPlaces, ...nominatimPlaces], source: "nominatim" };
-          }
+        const cached = this.getApprovedPlacesCache(cacheKey);
+        if (cached) {
+          this.lastPlaceLoadSource = "cache";
+          this.lastPlaceLoadSavedAt = cached.savedAt;
+          return {
+            places: cached.places
+              .filter(isApprovedPlace)
+              .map((place) => ({ ...this.normalizePlace(place), _source: "api" })),
+            source: "cache",
+            savedAt: cached.savedAt,
+            error,
+          };
         }
-        return { places: fallbackPlaces, source: "fallback" };
+        this.lastPlaceLoadSource = "error";
+        this.lastPlaceLoadSavedAt = null;
+        throw error;
       }
     }
 
@@ -149,7 +236,9 @@
         ...response,
         data: (response.data || []).map((combo) => ({
           ...combo,
-          places: combo.places.map((place) => ({ ...this.normalizePlace(place), _source: "api" })),
+          places: (combo.places || [])
+            .filter(isApprovedPlace)
+            .map((place) => ({ ...this.normalizePlace(place), _source: "api" })),
         })),
       };
     }
@@ -157,10 +246,15 @@
     async getPlace(placeId) {
       const response = await this.request(`/places/${encodeURIComponent(placeId)}`);
       const place = response.data;
-      const menu = (place.menuItems || []).map((item) => [
-        item.name,
-        `${new Intl.NumberFormat("vi-VN").format(Number(item.price) || 0)}đ`,
-      ]);
+      const menu = (place.menuItems || []).map((item) => {
+        const itemPrice = parseNullableNumber(item.price);
+        return [
+          item.name,
+          itemPrice === null
+            ? "Chưa cập nhật"
+            : `${new Intl.NumberFormat("vi-VN").format(itemPrice)}đ`,
+        ];
+      });
       return { ...this.normalizePlace({ ...place, menu }), _source: "api" };
     }
 
@@ -234,71 +328,128 @@
     normalizePlace(place) {
       const category = categoryNames[place.category] || place.category || "Ăn uống";
       const tags = Array.isArray(place.tags) ? place.tags : [];
-      const price = Number(place.avgPrice ?? place.price ?? 0);
-      const rawDistance = place.distanceKm ?? place.distance;
-      const distance = rawDistance === null || rawDistance === undefined ? null : Number(rawDistance);
-      const photoMap = root.UNIGO_CATEGORY_PHOTOS || {};
-      const photos = photoMap[category] || [];
+      const price = parseNullableNumber(place.avgPrice ?? place.price);
+      const distance = parseNullableNumber(place.distanceKm ?? place.distance);
+      const rating = parseNullableNumber(place.rating);
+      const reviewsCount = parseNullableInteger(place.reviewsCount ?? place.reviews);
+      const rawOpen = place.isOpen !== undefined ? place.isOpen : place.open;
+      const open = typeof rawOpen === "boolean" ? rawOpen : null;
+      const hours = parseNullableText(place.openingHours ?? place.hours);
+      const address = parseNullableText(place.address);
+      const photoUrl = parseNullableText(place.photoUrl ?? place.photo);
+      const lat = parseNullableNumber(place.latitude ?? place.lat);
+      const lng = parseNullableNumber(place.longitude ?? place.lng);
+      const sourceType = parseNullableText(place.sourceType ?? place.source_type);
+      const moderationStatus = parseNullableText(place.moderationStatus ?? place.moderation_status);
       const numericId = Number(place.id);
       const id = Number.isSafeInteger(numericId) && numericId > 0 ? String(numericId) : String(place.id);
+      const campusId = place.campusId !== undefined && place.campusId !== null ? String(place.campusId) : null;
+
       return {
         ...place,
         id,
+        campusId,
         category,
         tags,
         subcategories: Array.isArray(place.subcategories) ? place.subcategories : tags,
         price,
-        distance: Number.isFinite(distance) ? distance : null,
-        rating: Number(place.rating) || 0,
-        reviews: Number(place.reviews) || 0,
-        open: typeof place.open === "boolean" ? place.open : true,
-        hours: place.openingHours || place.hours || "Giờ mở cửa chưa cập nhật",
-        photo: place.photo || photos[0] || "",
-        menu: place.menu || [],
-        lat: Number(place.latitude ?? place.lat) || 0,
-        lng: Number(place.longitude ?? place.lng) || 0,
+        avgPrice: price,
+        distance,
+        distanceKm: distance,
+        rating,
+        reviews: reviewsCount,
+        reviewsCount,
+        open,
+        isOpen: open,
+        hours,
+        openingHours: hours,
+        address,
+        photoUrl,
+        photo: photoUrl,
+        menu: Array.isArray(place.menu) ? place.menu : [],
+        lat,
+        lng,
+        latitude: lat,
+        longitude: lng,
+        sourceType,
+        moderationStatus,
       };
     }
 
-    nominatimCacheKey(filters) {
+    approvedPlacesCacheKey(filters) {
       return [
-        filters.campusIndex ?? filters.campusId ?? 0,
-        filters.category || "Tất cả",
+        filters.campusId ?? "none",
+        filters.category || "all",
+        filters.subcategory || "",
+        filters.maxDistance ?? "all",
+        filters.budgetRange || "",
         (filters.q || "").trim().toLocaleLowerCase("vi"),
+        filters.sort || "nearest",
       ].join(":");
     }
 
-    getNominatimCache(key) {
-      const memory = memoryCache.get(key);
-      if (memory && memory.expiresAt > Date.now()) return memory.places;
+    getApprovedPlacesCache(key) {
+      const now = Date.now();
+      const memory = this.memoryCache.get(key);
+      if (memory && memory.expiresAt > now && Array.isArray(memory.places)) {
+        return { places: memory.places, savedAt: memory.savedAt };
+      }
       try {
-        const stored = JSON.parse(root.localStorage?.getItem(NOMINATIM_CACHE_KEY) || "{}");
+        clearLegacyCaches();
+        const stored = JSON.parse(root.localStorage?.getItem(APPROVED_PLACES_CACHE_KEY) || "{}");
         const entry = stored[key];
-        if (entry?.expiresAt > Date.now() && Array.isArray(entry.places)) {
-          memoryCache.set(key, entry);
-          return entry.places;
+        if (
+          entry &&
+          entry.version === 2 &&
+          entry.source === "api" &&
+          entry.expiresAt > now &&
+          typeof entry.savedAt === "number" &&
+          Array.isArray(entry.places)
+        ) {
+          this.memoryCache.set(key, entry);
+          return { places: entry.places, savedAt: entry.savedAt };
         }
       } catch {
-        // Continue with the in-memory cache when local storage is unavailable or malformed.
+        // Ignore malformed or restricted localStorage.
       }
       return null;
     }
 
-    setNominatimCache(key, places) {
-      const entry = { expiresAt: Date.now() + CACHE_TTL_MS, places };
-      memoryCache.set(key, entry);
+    setApprovedPlacesCache(key, places, savedAt = Date.now()) {
+      const entry = {
+        version: 2,
+        source: "api",
+        savedAt,
+        expiresAt: savedAt + CACHE_TTL_MS,
+        places,
+      };
+      this.memoryCache.set(key, entry);
       try {
-        const stored = JSON.parse(root.localStorage?.getItem(NOMINATIM_CACHE_KEY) || "{}");
+        clearLegacyCaches();
+        const stored = JSON.parse(root.localStorage?.getItem(APPROVED_PLACES_CACHE_KEY) || "{}");
         stored[key] = entry;
+        const now = Date.now();
         const entries = Object.entries(stored)
-          .filter(([, value]) => value?.expiresAt > Date.now())
-          .slice(-12);
-        root.localStorage?.setItem(NOMINATIM_CACHE_KEY, JSON.stringify(Object.fromEntries(entries)));
+          .filter(([, value]) => value?.version === 2 && value?.expiresAt > now)
+          .slice(-16);
+        root.localStorage?.setItem(APPROVED_PLACES_CACHE_KEY, JSON.stringify(Object.fromEntries(entries)));
       } catch {
-        // The memory cache remains available for the current page session.
+        // The in-memory cache remains available for the current page session.
+      }
+    }
+
+    clearApprovedPlacesCache() {
+      this.memoryCache.clear();
+      try {
+        root.localStorage?.removeItem?.(APPROVED_PLACES_CACHE_KEY);
+        clearLegacyCaches();
+      } catch {
+        // Ignore storage errors.
       }
     }
   }
 
+  UniGoApiClient.APPROVED_PLACES_CACHE_KEY = APPROVED_PLACES_CACHE_KEY;
+  UniGoApiClient.LEGACY_CACHE_KEYS = LEGACY_CACHE_KEYS;
   root.UniGoApiClient = UniGoApiClient;
 })(globalThis);

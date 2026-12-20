@@ -68,7 +68,7 @@ async function replacePlanItems(client, planId, campusId, items) {
 
 export async function listUserPlans(userId) {
   const result = await pool.query(
-    `SELECT p.id, p.campus_id AS "campusId", c.name AS "campusName",
+    `SELECT p.id, p.campus_id AS "campusId", c.name AS "campusName", c.slug AS "campusSlug",
             p.title, p.people_count AS "peopleCount",
             p.target_budget_per_person AS "targetBudgetPerPerson",
             p.transport_cost_per_person AS "transportCostPerPerson",
@@ -84,7 +84,7 @@ export async function listUserPlans(userId) {
 
 export async function findUserPlan(userId, planId) {
   const result = await pool.query(
-    `SELECT p.id, p.campus_id AS "campusId", c.name AS "campusName",
+    `SELECT p.id, p.campus_id AS "campusId", c.name AS "campusName", c.slug AS "campusSlug",
             p.title, p.people_count AS "peopleCount",
             p.target_budget_per_person AS "targetBudgetPerPerson",
             p.transport_cost_per_person AS "transportCostPerPerson",
@@ -104,7 +104,8 @@ async function attachPlanItems(plans) {
     `SELECT i.id, i.trip_plan_id AS "tripPlanId", i.place_id AS "placeId",
             i.menu_item_id AS "menuItemId", i.estimated_price_per_person AS "estimatedPricePerPerson",
             i.note, i.position, p.name AS "placeName", p.category, p.address,
-            p.avg_price AS "avgPrice", p.price_reference_updated_at AS "priceReferenceUpdatedAt"
+            p.avg_price AS "avgPrice", p.price_reference_updated_at AS "priceReferenceUpdatedAt",
+            p.photo_url AS "photoUrl", p.source_type AS "sourceType"
      FROM trip_plan_items AS i
      JOIN places AS p ON p.id = i.place_id
      WHERE i.trip_plan_id = ANY($1::bigint[])
@@ -124,6 +125,12 @@ async function attachPlanItems(plans) {
 
 export async function createPlan(userId, data) {
   const planId = await withTransaction(async (client) => {
+    const campus = await client.query("SELECT id FROM campuses WHERE id = $1", [data.campusId]);
+    if (!campus.rowCount) {
+      const error = new Error("Campus was not found.");
+      error.status = 404;
+      throw error;
+    }
     const result = await client.query(
       `INSERT INTO trip_plans (
          user_id, campus_id, title, people_count, target_budget_per_person,
@@ -192,8 +199,8 @@ export async function updatePlan(userId, planId, data) {
         campusId,
         data.title ?? null,
         data.peopleCount ?? null,
-        data.targetBudgetProvided,
-        data.targetBudgetPerPerson,
+        Boolean(data.targetBudgetProvided),
+        data.targetBudgetPerPerson ?? null,
         data.transportCostPerPerson ?? null,
       ],
     );
