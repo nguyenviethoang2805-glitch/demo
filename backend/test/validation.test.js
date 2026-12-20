@@ -29,6 +29,9 @@ test("plan item parsers validate IDs and support replacing plans with an empty l
   assert.deepEqual(parsePlanItems([{ placeId: 7, menuItemId: 4 }], { required: true }), [
     { placeId: "7", menuItemId: "4", estimatedPricePerPerson: undefined, note: null },
   ]);
+  assert.deepEqual(parsePlanItems([{ placeId: 7, estimatedPricePerPerson: 0 }], { required: true }), [
+    { placeId: "7", menuItemId: undefined, estimatedPricePerPerson: 0, note: null },
+  ]);
   assert.deepEqual(parsePlanPlaceIds([], { required: true }), []);
   assert.throws(() => parsePlanItems([{ placeId: "invalid" }]), { status: 400 });
 });
