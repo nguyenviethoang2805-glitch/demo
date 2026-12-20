@@ -126,23 +126,52 @@
       if (response.status === 401 && this.user) {
         this.setUser(null);
       }
-      if (!response.ok) {
-        let message = `Yêu cầu tới UniGo thất bại (${response.status}).`;
-        try {
-          const payload = await response.json();
-          if (typeof payload.error === "string" && payload.error.trim()) {
-            message = payload.error;
+
+      const readBodyAsJson = async () => {
+        if (typeof response.text === "function") {
+          const raw = await response.text();
+          if (!raw || !raw.trim()) return { parsed: null, isJson: false };
+          try {
+            return { parsed: JSON.parse(raw), isJson: true };
+          } catch {
+            return { parsed: null, isJson: false };
           }
+        }
+        try {
+          return { parsed: await response.json(), isJson: true };
         } catch {
-          // Keep the HTTP status message when the response body is not JSON.
+          return { parsed: null, isJson: false };
+        }
+      };
+
+      if (!response.ok) {
+        const { parsed, isJson } = await readBodyAsJson();
+        let message = `Yêu cầu tới UniGo thất bại (${response.status}).`;
+        if (isJson && parsed && typeof parsed.error === "string" && parsed.error.trim()) {
+          message = parsed.error;
+        } else if (!isJson && (response.status === 404 || response.status === 405)) {
+          message =
+            `Không tìm thấy máy chủ API tại địa chỉ này (${response.status}). ` +
+            "Nếu đang mở bản Static Site, hãy truy cập trực tiếp dịch vụ Web API hoặc cấu hình UNIGO_API_BASE.";
         }
         const error = new Error(message);
         error.status = response.status;
-        error.backendUnavailable = response.status >= 500;
+        error.backendUnavailable =
+          response.status >= 500 || (!isJson && (response.status === 404 || response.status === 405));
         throw error;
       }
       if (response.status === 204) return null;
-      return response.json();
+      const { parsed, isJson } = await readBodyAsJson();
+      if (!isJson || parsed === null) {
+        const error = new Error(
+          "Máy chủ API không phản hồi dữ liệu hợp lệ. Vui lòng truy cập đúng địa chỉ dịch vụ Web API hoặc bấm Thử lại.",
+        );
+        error.name = "ApiInvalidResponseError";
+        error.status = response.status;
+        error.backendUnavailable = true;
+        throw error;
+      }
+      return parsed;
     }
 
     setUser(user) {

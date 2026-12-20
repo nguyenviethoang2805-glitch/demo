@@ -106,15 +106,39 @@
 
   function createIllustrativePlaceholderSvg(category) {
     const palettes = {
-      "Ăn uống": { bg: "#eef5ea", accent: "#2f7042", icon: "♨" },
-      "Cà phê": { bg: "#f6f0e8", accent: "#7c5636", icon: "☕" },
-      "Ăn vặt": { bg: "#fdf3e7", accent: "#c76c34", icon: "♧" },
-      "Vui chơi": { bg: "#edf2f7", accent: "#39618a", icon: "◉" },
-      "Giải trí": { bg: "#f3eef7", accent: "#6d4b8c", icon: "♫" },
+      "Ăn uống": {
+        bg: "#eef5ea",
+        accent: "#2f7042",
+        glyph: '<path d="M192 84v14m-4-14v8a4 4 0 0 0 8 0v-8m-4 14v12m14-26v26m0-26c4 0 6 3 6 9s-2 9-6 9" fill="none" stroke="#2f7042" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>',
+      },
+      "Cà phê": {
+        bg: "#f6f0e8",
+        accent: "#7c5636",
+        glyph: '<path d="M188 92h18v9a7 7 0 0 1-7 7h-4a7 7 0 0 1-7-7v-9Zm18 2h3a4 4 0 0 1 0 8h-3" fill="none" stroke="#7c5636" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>',
+      },
+      "Ăn vặt": {
+        bg: "#fdf3e7",
+        accent: "#c76c34",
+        glyph: '<path d="M187 98c0-6 5.8-10 13-10s13 4 13 10h-26Zm-1 5h28m-25 0v3a4 4 0 0 0 4 4h14a4 4 0 0 0 4-4v-3" fill="none" stroke="#c76c34" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>',
+      },
+      "Vui chơi": {
+        bg: "#edf2f7",
+        accent: "#39618a",
+        glyph: '<circle cx="200" cy="96" r="13" fill="none" stroke="#39618a" stroke-width="2.4"/><path d="m194 90 12 12m0-12-12 12" stroke="#39618a" stroke-width="2.4" stroke-linecap="round"/>',
+      },
+      "Giải trí": {
+        bg: "#f3eef7",
+        accent: "#6d4b8c",
+        glyph: '<rect x="187" y="86" width="26" height="20" rx="4" fill="none" stroke="#6d4b8c" stroke-width="2.4"/><path d="M201 86v20" stroke="#6d4b8c" stroke-width="2" stroke-dasharray="3 3"/>',
+      },
     };
     const theme = palettes[category] || palettes["Ăn uống"];
-    const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 220"><rect width="400" height="220" fill="${theme.bg}"/><circle cx="200" cy="96" r="34" fill="#ffffff" opacity="0.9"/><text x="200" y="109" text-anchor="middle" font-size="30" fill="${theme.accent}" font-family="sans-serif">${theme.icon}</text><text x="200" y="156" text-anchor="middle" font-size="14" font-weight="600" fill="${theme.accent}" font-family="sans-serif">Ảnh minh họa · UniGo</text></svg>`;
+    const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 220"><rect width="400" height="220" fill="${theme.bg}"/><circle cx="200" cy="96" r="34" fill="#ffffff" opacity="0.92"/>${theme.glyph}<text x="200" y="156" text-anchor="middle" font-size="14" font-weight="600" fill="${theme.accent}" font-family="sans-serif">Ảnh minh họa · UniGo</text></svg>`;
     return `data:image/svg+xml;charset=UTF-8,${encodeURIComponent(svg)}`;
+  }
+
+  function svgIcon(id, cls = "ui-icon") {
+    return `<svg class="${cls}" aria-hidden="true"><use href="#${id}"/></svg>`;
   }
 
   function money(amount) {
@@ -1070,15 +1094,15 @@
       }
       const eyebrow = doc.querySelector("#campus-eyebrow");
       if (eyebrow && campus) {
-        eyebrow.innerHTML = `<span class="live-dot"></span> GỢI Ý QUANH TRƯỜNG <span class="eyebrow-divider">/</span> ${escapeHtml(campus.short)}`;
+        eyebrow.innerHTML = `QUANH TRƯỜNG <span class="eyebrow-divider">/</span> ${escapeHtml(campus.short)}`;
       }
       const navNote = doc.querySelector("#campus-nav-note");
       if (navNote && campus) {
-        navNote.innerHTML = `<span class="live-dot"></span> Đang cập nhật quanh ${escapeHtml(campus.navLabel)}`;
+        navNote.textContent = `Khu vực ${campus.navLabel}`;
       }
       const subtitle = doc.querySelector("#campus-subtitle");
       if (subtitle && campus) {
-        subtitle.innerHTML = `Được sinh viên ${escapeHtml(campus.navLabel)} yêu thích tuần này <span aria-hidden="true">↗</span>`;
+        subtitle.textContent = `Địa điểm được sinh viên ${campus.navLabel} lựa chọn quanh trường`;
       }
     }
 
@@ -1161,14 +1185,14 @@
     <article class="place-card" data-place-id="${escapeHtml(place.id)}" tabindex="0" aria-label="Xem chi tiết ${escapeHtml(place.name)}">
       <div class="${photo.className}" style="${photo.style}">
         <span class="photo-category">${escapeHtml(place.category)}</span>
-        <button class="favorite-button ${isFav ? "favorited" : ""}" type="button" data-favorite="${escapeHtml(place.id)}" aria-label="${isFav ? "Bỏ lưu" : "Lưu"} ${escapeHtml(place.name)}">${isFav ? "♥" : "♡"}</button>
+        <button class="favorite-button ${isFav ? "favorited" : ""}" type="button" data-favorite="${escapeHtml(place.id)}" aria-label="${isFav ? "Bỏ lưu" : "Lưu"} ${escapeHtml(place.name)}">${svgIcon("ico-heart")}</button>
         ${photo.isPlaceholder ? `<span class="photo-illustrative-badge">Ảnh minh họa</span>` : ""}
-        <span class="distance-badge">⌖ ${escapeHtml(formatDistance(place.distance))}</span>
+        <span class="distance-badge">${svgIcon("ico-pin")} ${escapeHtml(formatDistance(place.distance))}</span>
       </div>
       <div class="place-info">
         <div class="place-title-row">
           <h3 class="place-title">${escapeHtml(place.name)}</h3>
-          <span class="rating ${isFiniteNumber(place.rating) ? "" : "is-unknown"}"><span>★</span>${escapeHtml(formatRating(place.rating))}</span>
+          <span class="rating ${isFiniteNumber(place.rating) ? "" : "is-unknown"}">${svgIcon("ico-star")}${escapeHtml(formatRating(place.rating))}</span>
         </div>
         ${isSeed ? `<div class="place-badges"><span class="seed-badge">Dữ liệu minh họa</span></div>` : ""}
         <div class="place-meta">
@@ -1179,7 +1203,7 @@
         <div class="place-tags">${(place.tags || []).map((tag) => `<span class="food-tag">${escapeHtml(tag)}</span>`).join("")}</div>
         <div class="card-actions">
           <button class="add-button ${isAdded ? "added" : ""}" type="button" data-add="${escapeHtml(place.id)}">${isAdded ? "✓ Đã thêm vào kèo" : "+ Thêm vào dự toán"}</button>
-          <button class="detail-button" type="button" data-detail="${escapeHtml(place.id)}" aria-label="Xem chi tiết ${escapeHtml(place.name)}">↗</button>
+          <button class="detail-button" type="button" data-detail="${escapeHtml(place.id)}" aria-label="Xem chi tiết ${escapeHtml(place.name)}">${svgIcon("ico-arrow-up-right")}</button>
         </div>
       </div>
     </article>`;
@@ -1266,11 +1290,11 @@
     </div>`;
             })
             .join("")
-        : `<p class="empty-plan"><span>♧</span>Chưa có địa điểm nào.<br/>Chọn quán bạn thích để lên kèo!</p>`;
+        : `<div class="empty-plan"><span class="empty-plan-icon" aria-hidden="true">${svgIcon("ico-pin")}</span>Chưa có địa điểm nào.<br/>Chọn quán bạn thích để lập dự toán.</div>`;
 
       doc.querySelector("#clear-plan").disabled = chosen.length === 0;
       doc.querySelector("#clear-plan").style.opacity = chosen.length ? "1" : ".5";
-      doc.querySelector("#browse-places").style.display = chosen.length ? "none" : "block";
+      doc.querySelector("#browse-places").style.display = chosen.length ? "none" : "inline-flex";
       renderSyncBanner();
     }
 
@@ -1445,7 +1469,10 @@
       const button = doc.querySelector("#account-button");
       const form = doc.querySelector("#auth-form");
       const loggedIn = Boolean(user);
-      button.textContent = loggedIn ? `Hi, ${user.displayName || user.email.split("@")[0]}` : "Đăng nhập";
+      const labelText = loggedIn ? `Hi, ${user.displayName || user.email.split("@")[0]}` : "Đăng nhập";
+      const labelEl = button.querySelector(".account-label");
+      if (labelEl) labelEl.textContent = labelText;
+      else button.textContent = labelText;
       button.setAttribute("aria-label", loggedIn ? `Tài khoản ${user.displayName || user.email}` : "Đăng nhập");
       button.title = loggedIn ? user.email : "Đăng nhập";
       doc.querySelector("#auth-title").textContent = loggedIn
@@ -1544,7 +1571,7 @@
         }
       } finally {
         button.disabled = false;
-        button.textContent = "✦ Gợi ý combo vừa ví";
+        button.innerHTML = `${svgIcon("ico-layers")}<span>Gợi ý combo vừa ví</span>`;
       }
     }
 
@@ -1618,8 +1645,8 @@
         <button class="subcategory-chip ${state.subcategory ? "" : "selected"}" type="button" data-subcategory="">Tất cả ${category.toLocaleLowerCase("vi")}</button>
         ${options
           .map(
-            (option, index) =>
-              `<button class="subcategory-chip ${state.subcategory === option ? "selected" : ""}" type="button" data-subcategory="${escapeHtml(option)}" aria-pressed="${state.subcategory === option}"><span aria-hidden="true">${category === "Ăn uống" ? ["♨", "◉", "♧"][index] : ["◌", "✳", "▤"][index]}</span>${escapeHtml(option)}</button>`,
+            (option) =>
+              `<button class="subcategory-chip ${state.subcategory === option ? "selected" : ""}" type="button" data-subcategory="${escapeHtml(option)}" aria-pressed="${state.subcategory === option}">${escapeHtml(option)}</button>`,
           )
           .join("")}`;
       popover.hidden = false;
@@ -1919,7 +1946,7 @@
     });
 
     doc.querySelector("#load-more").addEventListener("click", () =>
-      showToast(`Đang hiển thị tất cả ${visiblePlaces().length} địa điểm tìm được ✦`),
+      showToast(`Đang hiển thị tất cả ${visiblePlaces().length} địa điểm tìm được`),
     );
 
     grid.addEventListener("click", (event) => {
@@ -1940,7 +1967,7 @@
             .then(() => {
               if (capturedSession !== syncCoordinator.sessionVersion) return;
               if (favoriteRequestVersionById.get(id) !== reqVer) return;
-              showToast(!wasFavorite ? "Đã đồng bộ địa điểm yêu thích ♥" : "Đã bỏ lưu địa điểm");
+              showToast(!wasFavorite ? "Đã đồng bộ địa điểm yêu thích" : "Đã bỏ lưu địa điểm");
             })
             .catch((error) => {
               if (capturedSession !== syncCoordinator.sessionVersion) return;
@@ -1951,7 +1978,7 @@
               showToast(error.message || "Không thể đồng bộ địa điểm yêu thích");
             });
         } else {
-          showToast(state.favorites.has(id) ? "Đã lưu địa điểm yêu thích ♥" : "Đã bỏ lưu địa điểm");
+          showToast(state.favorites.has(id) ? "Đã lưu địa điểm yêu thích" : "Đã bỏ lưu địa điểm");
         }
         return;
       }
@@ -1966,7 +1993,7 @@
           const place = places.find((item) => String(item.id) === id);
           if (!place) return;
           plannerStore.addPlace(state.campusSlug, place);
-          showToast("Đã thêm vào dự toán buổi đi ✦");
+          showToast("Đã thêm vào dự toán buổi đi");
         }
         updatePlanView();
         return;
@@ -2012,7 +2039,7 @@
       plannerStore.addPlace(state.campusSlug, place);
       updatePlanView();
       closeDetails();
-      showToast("Đã thêm vào dự toán buổi đi ✦");
+      showToast("Đã thêm vào dự toán buổi đi");
     });
 
     doc.querySelector("#modal-close").addEventListener("click", closeDetails);
@@ -2114,7 +2141,7 @@
         }
       }
       updatePlanView();
-      showToast("Đã thêm combo vào dự toán buổi đi ✦");
+      showToast("Đã thêm combo vào dự toán buổi đi");
     });
 
     doc.querySelector("#mobile-search").addEventListener("click", () => {

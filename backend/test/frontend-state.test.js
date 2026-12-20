@@ -573,4 +573,11 @@ test("P0.03 / P1.06 / P1.09 index.html script order, UTT label, slug options, an
   // P1.06: No Nominatim API requests or fabricated fallback places anywhere in frontend JS
   assert.doesNotMatch(appSource, /nominatim\.openstreetmap\.org|queryNominatim|classifyNominatimItem|mapNominatimResults|loadNominatim|fallbackPlaces|UNIGO_CATEGORY_PHOTOS/i);
   assert.doesNotMatch(clientSource, /nominatim\.openstreetmap\.org|loadNominatim|fallbackPlaces|dispatchEvent|npm\.cmd/i);
+
+  // Modern Web Guidance UI hygiene: no AI-slop widgets, kbd shortcut badge, footer slogan, or Unicode dingbats
+  assert.doesNotMatch(html, /Made for student life|<kbd>|weather-chip|Hà Nội hôm nay|planner-tip|tiết kiệm hơn 20%|live-dot/i);
+  assert.doesNotMatch(html, /[✦♨☕♧◉♫✳♙⌖⌄↺▤⌕♥]/);
+  assert.doesNotMatch(appSource, /[✦♨☕♧◉♫✳♙⌖⌄↺▤⌕♥]/);
+  assert.ok(html.includes('<button class="load-more" id="load-more" type="button" hidden>'));
+  assert.ok(html.includes('id="ico-pin"') && html.includes('href="#ico-pin"'));
 });
