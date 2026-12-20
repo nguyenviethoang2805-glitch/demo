@@ -580,4 +580,25 @@ test("P0.03 / P1.06 / P1.09 index.html script order, UTT label, slug options, an
   assert.doesNotMatch(appSource, /[✦♨☕♧◉♫✳♙⌖⌄↺▤⌕♥]/);
   assert.ok(html.includes('<button class="load-more" id="load-more" type="button" hidden>'));
   assert.ok(html.includes('id="ico-pin"') && html.includes('href="#ico-pin"'));
+
+  // Dark mode + Settings + Header button order (account -> settings -> theme-toggle)
+  assert.ok(html.includes('<meta name="color-scheme" content="light dark" />'));
+  const accountIdx = html.indexOf('id="account-button"');
+  const settingsIdx = html.indexOf('id="settings-button"');
+  const themeIdx = html.indexOf('id="theme-toggle"');
+  assert.ok(accountIdx > 0 && settingsIdx > accountIdx && themeIdx > settingsIdx);
+  for (const id of ["setting-theme", "setting-font-grid", "setting-scale", "setting-density", "setting-show-tags", "setting-reduce-motion", "settings-reset"]) {
+    assert.ok(html.includes(`id="${id}"`), `missing settings control #${id}`);
+  }
+
+  // Real dish-aware illustrative photos return valid HTTPS Unsplash URLs
+  const { resolveIllustrativePhoto } = globalThis.UNIGO_APP_INTERNALS;
+  const phoPhoto = resolveIllustrativePhoto({ name: "Phở Bò Góc Tạ Quang Bửu", category: "Ăn uống", tags: ["phở bò"] });
+  const cafePhoto = resolveIllustrativePhoto({ name: "Chạm Coffee & Chill", category: "Cà phê", tags: ["cà phê muối"] });
+  const cinemaPhoto = resolveIllustrativePhoto({ name: "Rạp Beta Cineplex", category: "Giải trí", tags: ["xem phim"] });
+  assert.match(phoPhoto, /^https:\/\/images\.unsplash\.com\/photo-/);
+  assert.match(cafePhoto, /^https:\/\/images\.unsplash\.com\/photo-/);
+  assert.match(cinemaPhoto, /^https:\/\/images\.unsplash\.com\/photo-/);
+  assert.notEqual(phoPhoto, cafePhoto);
+  assert.notEqual(cafePhoto, cinemaPhoto);
 });

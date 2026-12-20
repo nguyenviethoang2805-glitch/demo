@@ -3,7 +3,27 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <meta name="theme-color" content="#f8f8f4" />
+    <meta name="color-scheme" content="light dark" />
+    <script>
+      try {
+        var s = localStorage.getItem("color-scheme");
+        if (s === "light" || s === "dark") {
+          document.querySelector('meta[name="color-scheme"]').content = s;
+          document.documentElement.dataset.theme = s;
+        }
+        var raw = localStorage.getItem("unigo_prefs_v1");
+        if (raw) {
+          var p = JSON.parse(raw);
+          if (p.font) document.documentElement.dataset.font = p.font;
+          if (p.scale) document.documentElement.dataset.scale = p.scale;
+          if (p.density) document.documentElement.dataset.density = p.density;
+          if (p.showTags === false) document.documentElement.dataset.hideTags = "true";
+          if (p.reduceMotion) document.documentElement.dataset.reduceMotion = "true";
+        }
+      } catch (e) {}
+    </script>
+    <meta name="theme-color" content="#f7f7f2" media="(prefers-color-scheme: light)" />
+    <meta name="theme-color" content="#111613" media="(prefers-color-scheme: dark)" />
     <meta
       name="description"
       content="UniGo giúp sinh viên tìm địa điểm ăn uống, cà phê và vui chơi gần trường với dự toán chi phí rõ ràng."
@@ -14,7 +34,7 @@
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link
-      href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700;800&family=Manrope:wght@400;500;600;700;800&display=swap"
+      href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600;700&family=Manrope:wght@500;600;700;800&family=Newsreader:opsz,wght@6..72,500;6..72,600;6..72,700&display=swap"
       rel="stylesheet"
     />
     <link rel="stylesheet" href="styles.css" />
@@ -33,7 +53,7 @@
         <path d="m6 9 6 6 6-6" />
       </symbol>
       <symbol id="ico-receipt" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
-        <rect x="4" y="3" width="16" height="18" rx="2.5" />
+        <rect x="4" y="3" width="16" height="18" rx="3" />
         <path d="M8 8h8M8 12h8M8 16h5" />
       </symbol>
       <symbol id="ico-user" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
@@ -45,6 +65,24 @@
         <path d="M3.5 19a6 6 0 0 1 12 0" />
         <path d="M16.5 6.2a2.6 2.6 0 0 1 0 5.1" />
         <path d="M20.5 19a4.8 4.8 0 0 0-3.2-4.5" />
+      </symbol>
+      <symbol id="ico-settings" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+        <circle cx="12" cy="12" r="3" />
+        <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.6.85 1 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1Z" />
+      </symbol>
+      <symbol id="ico-sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+        <circle cx="12" cy="12" r="4" />
+        <path d="M12 2.5v2M12 19.5v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2.5 12h2M19.5 12h2M4.93 19.07l1.41-1.41M17.66 6.34l1.41-1.41" />
+      </symbol>
+      <symbol id="ico-moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M20.2 14.5A8.2 8.2 0 0 1 9.5 3.8a8.5 8.5 0 1 0 10.7 10.7Z" />
+      </symbol>
+      <symbol id="ico-wallet" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+        <rect x="3" y="6" width="18" height="13" rx="2.5" />
+        <path d="M3 10h18M15.5 14.5h2" />
+      </symbol>
+      <symbol id="ico-sort" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M4 7h16M7 12h10M10 17h4" />
       </symbol>
       <symbol id="ico-grid" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
         <rect x="4" y="4" width="6.5" height="6.5" rx="1.5" />
@@ -85,6 +123,9 @@
       <symbol id="ico-plus" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
         <path d="M12 5v14M5 12h14" />
       </symbol>
+      <symbol id="ico-check" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+        <path d="m5 12.5 4.5 4.5L19 7.5" />
+      </symbol>
       <symbol id="ico-arrow-up-right" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
         <path d="M7 17 17 7M9 7h8v8" />
       </symbol>
@@ -111,58 +152,59 @@
       <a class="brand" href="#" aria-label="UniGo trang chủ">
         <span class="brand-mark" aria-hidden="true">
           <svg viewBox="0 0 36 36" fill="none">
-            <path d="M18 3.5c-6.35 0-11.5 5.15-11.5 11.5C6.5 23.6 18 32.5 18 32.5S29.5 23.6 29.5 15C29.5 8.65 24.35 3.5 18 3.5Z" fill="currentColor"/>
-            <circle cx="18" cy="15" r="5.1" fill="#fff"/>
-            <path d="m16 15 1.35 1.35L20.5 13" stroke="#1D5638" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+            <rect width="36" height="36" rx="11" fill="var(--brand-surface)" />
+            <path d="M11 11.5v6.5a7 7 0 0 0 14 0v-6.5" stroke="var(--brand-fg)" stroke-width="3.4" stroke-linecap="round" />
+            <circle cx="18" cy="12" r="3" fill="var(--brand-accent)" />
           </svg>
         </span>
-        <span class="brand-name">uni<span>go</span><small>đi gần, vui hơn</small></span>
+        <span class="brand-name">uni<span>go</span></span>
       </a>
 
       <label class="search-box">
         <svg class="ui-icon" aria-hidden="true"><use href="#ico-search" /></svg>
-        <input id="search-input" type="search" placeholder="Tên quán, món ăn, khu vực..." autocomplete="off" />
+        <input id="search-input" type="search" placeholder="Tìm quán, món ăn..." autocomplete="off" />
       </label>
 
-      <label class="campus-select">
+      <label class="campus-select" title="Chọn trường đại học">
         <span class="campus-pin" aria-hidden="true">
           <svg class="ui-icon" aria-hidden="true"><use href="#ico-pin" /></svg>
         </span>
-        <span class="campus-copy">
-          <small>Khám phá quanh</small>
-          <span class="campus-select-field">
-            <select id="campus-select" aria-label="Chọn trường đại học">
-              <option value="utt-demo" data-campus-slug="utt-demo">Đại học Công nghệ Giao thông Vận tải (UTT)</option>
-              <option value="hust" data-campus-slug="hust">Đại học Bách khoa Hà Nội</option>
-              <option value="neu" data-campus-slug="neu">Đại học Kinh tế Quốc dân (NEU)</option>
-              <option value="thuong-mai" data-campus-slug="thuong-mai">Đại học Thương mại</option>
-            </select>
-            <svg class="ui-icon chevron" aria-hidden="true"><use href="#ico-chevron-down" /></svg>
-          </span>
+        <span class="campus-select-field">
+          <select id="campus-select" aria-label="Chọn trường đại học">
+            <option value="utt-demo" data-campus-slug="utt-demo">Đại học Công nghệ Giao thông Vận tải (UTT)</option>
+            <option value="hust" data-campus-slug="hust">Đại học Bách khoa Hà Nội</option>
+            <option value="neu" data-campus-slug="neu">Đại học Kinh tế Quốc dân (NEU)</option>
+            <option value="thuong-mai" data-campus-slug="thuong-mai">Đại học Thương mại</option>
+          </select>
+          <svg class="ui-icon chevron" aria-hidden="true"><use href="#ico-chevron-down" /></svg>
         </span>
       </label>
 
-      <button class="header-budget" id="budget-focus" type="button">
-        <svg class="ui-icon" aria-hidden="true"><use href="#ico-receipt" /></svg>
-        <span>Dự toán của bạn</span>
-        <b id="header-count">0</b>
-      </button>
-      <button class="account-button" id="account-button" type="button" aria-label="Đăng nhập">
-        <svg class="ui-icon account-icon" aria-hidden="true"><use href="#ico-user" /></svg>
-        <span class="account-label">Đăng nhập</span>
-      </button>
-      <button class="mobile-search" id="mobile-search" aria-label="Tìm kiếm" type="button">
-        <svg class="ui-icon" aria-hidden="true"><use href="#ico-search" /></svg>
-      </button>
+      <div class="header-actions">
+        <button class="mobile-search" id="mobile-search" aria-label="Tìm kiếm" title="Tìm kiếm" type="button">
+          <svg class="ui-icon" aria-hidden="true"><use href="#ico-search" /></svg>
+        </button>
+        <button class="header-budget" id="budget-focus" type="button" aria-label="Dự toán của bạn" title="Dự toán của bạn">
+          <svg class="ui-icon" aria-hidden="true"><use href="#ico-receipt" /></svg>
+          <b id="header-count">0</b>
+        </button>
+        <button class="account-button" id="account-button" type="button" aria-label="Đăng nhập" title="Đăng nhập">
+          <svg class="ui-icon account-icon" aria-hidden="true"><use href="#ico-user" /></svg>
+          <span class="account-label">Đăng nhập</span>
+        </button>
+        <button class="header-icon-button" id="settings-button" type="button" aria-label="Cài đặt hiển thị" title="Cài đặt" aria-haspopup="dialog" aria-controls="settings-backdrop">
+          <svg class="ui-icon" aria-hidden="true"><use href="#ico-settings" /></svg>
+        </button>
+        <button class="header-icon-button theme-toggle" id="theme-toggle" type="button" aria-label="Chuyển giao diện sáng tối" title="Sáng / Tối">
+          <svg class="ui-icon theme-icon-sun" aria-hidden="true"><use href="#ico-sun" /></svg>
+          <svg class="ui-icon theme-icon-moon" aria-hidden="true"><use href="#ico-moon" /></svg>
+        </button>
+      </div>
     </header>
 
     <main>
       <section class="intro">
-        <div>
-          <div class="eyebrow" id="campus-eyebrow">QUANH TRƯỜNG <span class="eyebrow-divider">/</span> UTT · THANH LIỆT, HÀ NỘI</div>
-          <h1>Đi đâu <span>quanh trường?</span></h1>
-          <p>Tìm quán ăn, cà phê và điểm vui chơi quanh trường với dự toán chi phí rõ ràng.</p>
-        </div>
+        <h1>Đi đâu <span>quanh trường?</span></h1>
       </section>
 
       <nav class="category-nav" aria-label="Danh mục địa điểm">
@@ -194,10 +236,9 @@
             <span>Giải trí</span>
           </button>
         </div>
-        <span class="nav-note" id="campus-nav-note">Khu vực UTT</span>
         <div class="category-popover" id="category-popover" hidden>
           <div class="popover-heading">
-            <div><span class="popover-kicker">KHÁM PHÁ THEO MÓN</span><h3 id="popover-title"></h3></div>
+            <div><h3 id="popover-title"></h3></div>
             <button class="popover-close" type="button" aria-label="Đóng danh mục">×</button>
           </div>
           <div class="subcategory-list" id="subcategory-list"></div>
@@ -205,9 +246,9 @@
       </nav>
 
       <section class="filters" aria-label="Bộ lọc địa điểm">
-        <div class="filter-group">
-          <span class="filter-label">Khoảng cách</span>
-          <div class="pill-options" data-filter="distance">
+        <div class="filter-group" title="Khoảng cách">
+          <span class="filter-icon" aria-hidden="true"><svg class="ui-icon"><use href="#ico-pin" /></svg></span>
+          <div class="pill-options" data-filter="distance" aria-label="Lọc theo khoảng cách">
             <button class="filter-pill selected" data-value="all" type="button">Tất cả</button>
             <button class="filter-pill" data-value="1" type="button">≤ 1 km</button>
             <button class="filter-pill" data-value="3" type="button">≤ 3 km</button>
@@ -215,22 +256,22 @@
           </div>
         </div>
         <span class="filter-divider"></span>
-        <div class="filter-group">
-          <span class="filter-label">Ngân sách</span>
-          <div class="pill-options" data-filter="budget">
+        <div class="filter-group" title="Ngân sách">
+          <span class="filter-icon" aria-hidden="true"><svg class="ui-icon"><use href="#ico-wallet" /></svg></span>
+          <div class="pill-options" data-filter="budget" aria-label="Lọc theo ngân sách">
             <button class="filter-pill" data-value="under35" type="button">&lt; 35k</button>
             <button class="filter-pill" data-value="35to70" type="button">35–70k</button>
             <button class="filter-pill" data-value="70to150" type="button">70–150k</button>
             <button class="filter-pill" data-value="over150" type="button">&gt; 150k</button>
           </div>
         </div>
-        <div class="sort-control">
-          <span class="filter-label">Sắp xếp</span>
+        <div class="sort-control" title="Sắp xếp">
+          <span class="filter-icon" aria-hidden="true"><svg class="ui-icon"><use href="#ico-sort" /></svg></span>
           <select id="sort-select" aria-label="Sắp xếp địa điểm">
-            <option value="near">Gần trường nhất</option>
-            <option value="cheap">Giá rẻ trước</option>
+            <option value="near">Gần nhất</option>
+            <option value="cheap">Giá thấp</option>
             <option value="rating">Đánh giá cao</option>
-            <option value="open">Đang mở cửa</option>
+            <option value="open">Đang mở</option>
           </select>
         </div>
       </section>
@@ -239,12 +280,11 @@
         <section class="results-section">
           <div class="results-heading">
             <div>
-              <h2>Điểm đến quanh bạn <span class="result-count" id="result-count">0 địa điểm</span></h2>
-              <p id="campus-subtitle">Địa điểm được sinh viên UTT lựa chọn quanh trường</p>
+              <h2>Điểm đến <span class="result-count" id="result-count">0</span></h2>
+              <p id="campus-subtitle">Địa điểm được sinh viên Đại học Công nghệ Giao thông Vận tải (UTT) lựa chọn</p>
             </div>
-            <button class="map-link" id="map-link" type="button">
+            <button class="map-link" id="map-link" type="button" aria-label="Xem bản đồ" title="Xem bản đồ">
               <svg class="ui-icon" aria-hidden="true"><use href="#ico-map" /></svg>
-              <span>Xem bản đồ</span>
             </button>
           </div>
           <div class="status-banner" id="places-status-banner" role="alert" aria-live="polite" hidden>
@@ -260,49 +300,44 @@
             <span class="empty-state-icon" aria-hidden="true">
               <svg class="ui-icon" aria-hidden="true"><use href="#ico-search" /></svg>
             </span>
-            <h3>Chưa tìm thấy địa điểm phù hợp</h3>
-            <p>Thử đổi từ khóa hoặc nới rộng bộ lọc khoảng cách và ngân sách.</p>
-            <button id="reset-filters" type="button">Xóa bộ lọc</button>
+            <h3>Không có địa điểm phù hợp</h3>
+            <button id="reset-filters" type="button">Đặt lại bộ lọc</button>
           </div>
           <button class="load-more" id="load-more" type="button" hidden>
-            <span>Khám phá thêm địa điểm</span>
+            <span>Xem thêm</span>
             <svg class="ui-icon" aria-hidden="true"><use href="#ico-arrow-down" /></svg>
           </button>
         </section>
 
         <aside class="planner" id="planner">
           <div class="planner-top">
-            <div>
-              <div class="planner-kicker">KẾ HOẠCH NHÓM</div>
-              <h2>Dự toán buổi đi <span class="selected-count" id="selected-count">0 quán</span></h2>
-            </div>
+            <h2>Dự toán <span class="selected-count" id="selected-count">0</span></h2>
             <button class="icon-button" id="clear-plan" type="button" aria-label="Xóa dự toán" title="Xóa dự toán">
               <svg class="ui-icon" aria-hidden="true"><use href="#ico-rotate-ccw" /></svg>
             </button>
           </div>
-          <div class="planner-caption">Ước tính chi phí nhóm theo từng địa điểm đã chọn.</div>
           <div class="sync-banner" id="plan-sync-banner" role="status" aria-live="polite" hidden>
-            <span id="plan-sync-message">Dự toán chưa được đồng bộ lên tài khoản.</span>
-            <button class="retry-sync-button" id="retry-plan-sync" type="button">Thử lưu lại</button>
+            <span id="plan-sync-message">Chưa đồng bộ dự toán.</span>
+            <button class="retry-sync-button" id="retry-plan-sync" type="button">Thử lại</button>
           </div>
           <div class="trip-people">
-            <div>
+            <div class="trip-people-label">
               <span class="people-icon" aria-hidden="true">
                 <svg class="ui-icon" aria-hidden="true"><use href="#ico-users" /></svg>
               </span>
-              <span><b>Số người</b><small>Chia đều chi phí nhóm</small></span>
+              <b>Số người</b>
             </div>
             <div class="stepper"><button id="people-minus" type="button" aria-label="Giảm số người">−</button><b id="people-count">2</b><button id="people-plus" type="button" aria-label="Tăng số người">+</button></div>
           </div>
           <div class="planned-list" id="planned-list"></div>
-          <button class="add-place-hint" id="browse-places" type="button">
+          <button class="add-place-hint" id="browse-places" type="button" aria-label="Chọn địa điểm vào dự toán">
             <svg class="ui-icon" aria-hidden="true"><use href="#ico-plus" /></svg>
-            <span>Thêm địa điểm vào kèo</span>
+            <span>Chọn quán</span>
           </button>
           <div class="cost-breakdown">
-            <div class="cost-line"><span>Ăn uống <small id="meal-note">Chưa chọn địa điểm</small></span><b id="meal-cost">0đ</b></div>
-            <div class="cost-line"><span>Di chuyển <small>Ước tính khứ hồi</small></span><b id="travel-cost">0đ</b></div>
-            <div class="total-line"><span>Tổng dự kiến</span><b id="total-cost">0đ</b></div>
+            <div class="cost-line"><span>Địa điểm <small id="meal-note"></small></span><b id="meal-cost">0đ</b></div>
+            <div class="cost-line"><span>Di chuyển</span><b id="travel-cost">0đ</b></div>
+            <div class="total-line"><span>Tổng</span><b id="total-cost">0đ</b></div>
             <div class="per-person" id="per-person">0đ <span>/ người</span></div>
           </div>
           <div class="budget-target">
@@ -310,12 +345,12 @@
             <input id="budget-slider" type="range" min="50000" max="500000" step="10000" value="150000" aria-label="Ngân sách mỗi người" />
             <div class="budget-foot"><span>50k</span><span>500k</span></div>
             <div class="budget-meter" role="progressbar" aria-label="Mức sử dụng ngân sách mỗi người" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><span id="budget-meter-fill"></span></div>
-            <div class="budget-status"><span class="status-dot"></span><span id="budget-status-text">Thêm địa điểm để bắt đầu tính chi phí.</span></div>
+            <div class="budget-status"><span class="status-dot"></span><span id="budget-status-text">Chọn quán để tính chi phí</span></div>
           </div>
           <div class="combo-tool">
             <button class="combo-button" id="suggest-combo" type="button">
               <svg class="ui-icon" aria-hidden="true"><use href="#ico-layers" /></svg>
-              <span>Gợi ý combo vừa ví</span>
+              <span>Gợi ý combo</span>
             </button>
             <div class="combo-results" id="combo-results" hidden></div>
           </div>
@@ -324,8 +359,8 @@
     </main>
 
     <footer class="site-footer">
-      <a class="footer-brand" href="#">unigo<span>.</span></a>
-      <span>Đi gần, vui hơn · Bản đồ địa điểm và dự toán cho sinh viên</span>
+      <a class="footer-brand" href="#">uni<span>go</span></a>
+      <span>Bản đồ địa điểm & dự toán sinh viên</span>
     </footer>
 
     <div class="modal-backdrop" id="modal-backdrop" hidden>
@@ -334,12 +369,12 @@
         <div id="modal-content"></div>
       </section>
     </div>
+
     <div class="modal-backdrop auth-backdrop" id="auth-backdrop" hidden>
       <section class="auth-modal" role="dialog" aria-modal="true" aria-labelledby="auth-title">
         <button class="modal-close auth-close" id="auth-close" type="button" aria-label="Đóng">×</button>
-        <span class="auth-kicker">TÀI KHOẢN UNIGO</span>
-        <h2 id="auth-title">Chào mừng bạn trở lại</h2>
-        <p id="auth-description">Đăng nhập để đồng bộ quán yêu thích và kèo đi chơi.</p>
+        <h2 id="auth-title">Đăng nhập</h2>
+        <p id="auth-description">Đồng bộ quán yêu thích và dự toán.</p>
         <form id="auth-form">
           <label>Tên hiển thị<input name="displayName" autocomplete="name" maxlength="80" /></label>
           <label>Email<input name="email" type="email" autocomplete="email" required maxlength="254" /></label>
@@ -351,6 +386,66 @@
         <button class="auth-logout" id="auth-logout" type="button" hidden>Đăng xuất</button>
       </section>
     </div>
+
+    <div class="modal-backdrop settings-backdrop" id="settings-backdrop" hidden>
+      <section class="settings-modal" role="dialog" aria-modal="true" aria-labelledby="settings-title">
+        <button class="modal-close auth-close" id="settings-close" type="button" aria-label="Đóng cài đặt">×</button>
+        <div class="settings-header">
+          <svg class="ui-icon" aria-hidden="true"><use href="#ico-settings" /></svg>
+          <h2 id="settings-title">Cài đặt</h2>
+        </div>
+
+        <div class="settings-group">
+          <span class="settings-label">Giao diện</span>
+          <div class="segmented-control" id="setting-theme" role="group" aria-label="Chọn giao diện">
+            <button type="button" data-theme-value="system">Hệ thống</button>
+            <button type="button" data-theme-value="light">Sáng</button>
+            <button type="button" data-theme-value="dark">Tối</button>
+          </div>
+        </div>
+
+        <div class="settings-group">
+          <label class="settings-label" for="setting-font">Phông chữ</label>
+          <div class="font-grid" id="setting-font-grid" role="group" aria-label="Chọn phông chữ">
+            <button type="button" data-font-value="default">Manrope</button>
+            <button type="button" data-font-value="inter">Inter</button>
+            <button type="button" data-font-value="serif">Newsreader</button>
+            <button type="button" data-font-value="mono">JetBrains</button>
+          </div>
+        </div>
+
+        <div class="settings-group">
+          <span class="settings-label">Cỡ chữ</span>
+          <div class="segmented-control" id="setting-scale" role="group" aria-label="Chọn cỡ chữ">
+            <button type="button" data-scale-value="sm">Nhỏ</button>
+            <button type="button" data-scale-value="md">Vừa</button>
+            <button type="button" data-scale-value="lg">Lớn</button>
+          </div>
+        </div>
+
+        <div class="settings-group">
+          <span class="settings-label">Mật độ thẻ</span>
+          <div class="segmented-control" id="setting-density" role="group" aria-label="Chọn mật độ thẻ">
+            <button type="button" data-density-value="comfortable">Thoáng</button>
+            <button type="button" data-density-value="compact">Gọn</button>
+          </div>
+        </div>
+
+        <div class="settings-toggles">
+          <label class="settings-switch">
+            <span>Hiện thẻ từ khóa trên quán</span>
+            <input type="checkbox" id="setting-show-tags" checked />
+          </label>
+          <label class="settings-switch">
+            <span>Giảm hiệu ứng chuyển động</span>
+            <input type="checkbox" id="setting-reduce-motion" />
+          </label>
+        </div>
+
+        <button class="settings-reset" id="settings-reset" type="button">Khôi phục mặc định</button>
+      </section>
+    </div>
+
     <div class="toast" id="toast" role="status" aria-live="polite"></div>
     <script src="apiClient.js"></script>
     <script src="app.js"></script>

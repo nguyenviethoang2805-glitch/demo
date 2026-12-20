@@ -137,6 +137,99 @@
     return `data:image/svg+xml;charset=UTF-8,${encodeURIComponent(svg)}`;
   }
 
+  const ILLUSTRATIVE_DISH_PHOTOS = {
+    noodle: [
+      "https://images.unsplash.com/photo-1569718212165-3a8278d5f624?auto=format&fit=crop&w=720&q=80",
+      "https://images.unsplash.com/photo-1551218808-94e220e084d2?auto=format&fit=crop&w=720&q=80",
+    ],
+    rice: [
+      "https://images.unsplash.com/photo-1546069901-ba9599a7e63c?auto=format&fit=crop&w=720&q=80",
+      "https://images.unsplash.com/photo-1512058564366-18510be2db19?auto=format&fit=crop&w=720&q=80",
+    ],
+    grill: [
+      "https://images.unsplash.com/photo-1555939594-58d7cb561ad1?auto=format&fit=crop&w=720&q=80",
+      "https://images.unsplash.com/photo-1504674900247-0877df9cc836?auto=format&fit=crop&w=720&q=80",
+    ],
+    matcha: [
+      "https://images.unsplash.com/photo-1515823064-d6e0c04616a7?auto=format&fit=crop&w=720&q=80",
+    ],
+    coffee: [
+      "https://images.unsplash.com/photo-1495474472287-4d71bcdd2085?auto=format&fit=crop&w=720&q=80",
+      "https://images.unsplash.com/photo-1445116572660-236099ec97a0?auto=format&fit=crop&w=720&q=80",
+      "https://images.unsplash.com/photo-1509042239860-f550ce710b93?auto=format&fit=crop&w=720&q=80",
+    ],
+    bread: [
+      "https://images.unsplash.com/photo-1525351484163-7529414344d8?auto=format&fit=crop&w=720&q=80",
+    ],
+    snack: [
+      "https://images.unsplash.com/photo-1529042410759-befb1204b468?auto=format&fit=crop&w=720&q=80",
+      "https://images.unsplash.com/photo-1504674900247-0877df9cc836?auto=format&fit=crop&w=720&q=80",
+    ],
+    drink: [
+      "https://images.unsplash.com/photo-1551024709-8f23befc6f87?auto=format&fit=crop&w=720&q=80",
+    ],
+    dessert: [
+      "https://images.unsplash.com/photo-1563805042-7684c019e1cb?auto=format&fit=crop&w=720&q=80",
+    ],
+    billiards: [
+      "https://images.unsplash.com/photo-1609710228159-0fa9bd7c0827?auto=format&fit=crop&w=720&q=80",
+    ],
+    sports: [
+      "https://images.unsplash.com/photo-1626224583764-f87db24ac4ea?auto=format&fit=crop&w=720&q=80",
+      "https://images.unsplash.com/photo-1545232979-8bf68ee9b1af?auto=format&fit=crop&w=720&q=80",
+    ],
+    cinema: [
+      "https://images.unsplash.com/photo-1489599849927-2ee91cede3ba?auto=format&fit=crop&w=720&q=80",
+    ],
+    karaoke: [
+      "https://images.unsplash.com/photo-1511671782779-c97d3d27a1d4?auto=format&fit=crop&w=720&q=80",
+    ],
+    gaming: [
+      "https://images.unsplash.com/photo-1542751371-adc38448a05e?auto=format&fit=crop&w=720&q=80",
+    ],
+  };
+
+  function hashPlaceSeed(place) {
+    const key = String(place?.slug || place?.name || place?.id || "0");
+    let hash = 0;
+    for (let i = 0; i < key.length; i += 1) {
+      hash = (hash * 31 + key.charCodeAt(i)) >>> 0;
+    }
+    return hash;
+  }
+
+  function resolveIllustrativePhoto(place) {
+    const haystack = [
+      place?.name || "",
+      place?.category || "",
+      ...(Array.isArray(place?.tags) ? place.tags : []),
+    ]
+      .join(" ")
+      .toLocaleLowerCase("vi");
+
+    let pool = ILLUSTRATIVE_DISH_PHOTOS.rice;
+    if (/rạp|phim|cineplex|beta/.test(haystack)) pool = ILLUSTRATIVE_DISH_PHOTOS.cinema;
+    else if (/karaoke|hát/.test(haystack)) pool = ILLUSTRATIVE_DISH_PHOTOS.karaoke;
+    else if (/game|arcade|console/.test(haystack)) pool = ILLUSTRATIVE_DISH_PHOTOS.gaming;
+    else if (/bi-a|billiards|bowling/.test(haystack)) pool = ILLUSTRATIVE_DISH_PHOTOS.billiards;
+    else if (/cầu lông|bóng rổ|leo núi|vận động|sân /.test(haystack)) pool = ILLUSTRATIVE_DISH_PHOTOS.sports;
+    else if (/matcha/.test(haystack)) pool = ILLUSTRATIVE_DISH_PHOTOS.matcha;
+    else if (/trà chanh|trà sữa|nước|sữa chua/.test(haystack)) pool = ILLUSTRATIVE_DISH_PHOTOS.drink;
+    else if (/chè|bánh ngọt|mousse|tart|tráng miệng/.test(haystack)) pool = ILLUSTRATIVE_DISH_PHOTOS.dessert;
+    else if (/bánh mì|bánh cuốn|bò né|brunch/.test(haystack)) pool = ILLUSTRATIVE_DISH_PHOTOS.bread;
+    else if (/lẩu|nướng|bún chả|sườn/.test(haystack)) pool = ILLUSTRATIVE_DISH_PHOTOS.grill;
+    else if (/mì |phở|bún|tokbokki/.test(haystack)) pool = ILLUSTRATIVE_DISH_PHOTOS.noodle;
+    else if (/cơm|xôi/.test(haystack)) pool = ILLUSTRATIVE_DISH_PHOTOS.rice;
+    else if (/cà phê|coffee|roastery|bạc xỉu/.test(haystack)) pool = ILLUSTRATIVE_DISH_PHOTOS.coffee;
+    else if (/ốc|nem|bánh gối|ăn vặt|chiên/.test(haystack)) pool = ILLUSTRATIVE_DISH_PHOTOS.snack;
+    else if (place?.category === "Cà phê") pool = ILLUSTRATIVE_DISH_PHOTOS.coffee;
+    else if (place?.category === "Ăn vặt") pool = ILLUSTRATIVE_DISH_PHOTOS.snack;
+    else if (place?.category === "Vui chơi") pool = ILLUSTRATIVE_DISH_PHOTOS.billiards;
+    else if (place?.category === "Giải trí") pool = ILLUSTRATIVE_DISH_PHOTOS.cinema;
+
+    return pool[hashPlaceSeed(place) % pool.length];
+  }
+
   function svgIcon(id, cls = "ui-icon") {
     return `<svg class="${cls}" aria-hidden="true"><use href="#${id}"/></svg>`;
   }
@@ -992,6 +1085,7 @@
     escapeHtml,
     sanitizeImageUrl,
     createIllustrativePlaceholderSvg,
+    resolveIllustrativePhoto,
     money,
     formatPrice,
     formatDistance,
@@ -1092,17 +1186,11 @@
         const optionExists = [...select.options].some((opt) => opt.value === campus.slug);
         if (optionExists) select.value = campus.slug;
       }
-      const eyebrow = doc.querySelector("#campus-eyebrow");
-      if (eyebrow && campus) {
-        eyebrow.innerHTML = `QUANH TRƯỜNG <span class="eyebrow-divider">/</span> ${escapeHtml(campus.short)}`;
-      }
-      const navNote = doc.querySelector("#campus-nav-note");
-      if (navNote && campus) {
-        navNote.textContent = `Khu vực ${campus.navLabel}`;
-      }
+      const selectedOption = select && select.selectedIndex >= 0 ? select.options[select.selectedIndex] : null;
+      const fullCampusName = (selectedOption?.textContent || campus?.name || "").trim();
       const subtitle = doc.querySelector("#campus-subtitle");
-      if (subtitle && campus) {
-        subtitle.textContent = `Địa điểm được sinh viên ${campus.navLabel} lựa chọn quanh trường`;
+      if (subtitle && fullCampusName) {
+        subtitle.textContent = `Địa điểm được sinh viên ${fullCampusName} lựa chọn`;
       }
     }
 
@@ -1155,19 +1243,21 @@
 
     function renderPhotoBlock(place, blockClass) {
       const safeUrl = sanitizeImageUrl(place.photoUrl ?? place.photo);
-      const isPlaceholder = !safeUrl;
-      const bgUrl = safeUrl || createIllustrativePlaceholderSvg(place.category);
+      const isIllustrative = !safeUrl;
+      const fallbackSvg = createIllustrativePlaceholderSvg(place.category);
+      const src = safeUrl || resolveIllustrativePhoto(place);
       return {
-        isPlaceholder,
-        style: `background-image:url('${bgUrl}')`,
-        className: isPlaceholder ? `${blockClass} is-placeholder` : blockClass,
+        isPlaceholder: isIllustrative,
+        src,
+        fallbackSvg,
+        className: blockClass,
       };
     }
 
     function renderPlaces() {
       const results = visiblePlaces();
       grid.setAttribute("aria-busy", "false");
-      doc.querySelector("#result-count").textContent = `${results.length} địa điểm`;
+      doc.querySelector("#result-count").textContent = `${results.length}`;
       renderStatusBanner();
 
       const hasErrorWithNoPlaces = placesLoadState.status === "error" && results.length === 0;
@@ -1181,12 +1271,14 @@
           const isFav = state.favorites.has(String(place.id));
           const isAdded = plannerStore.hasSelected(state.campusSlug, place.id);
           const isSeed = place.sourceType === "seed";
+          const reviewsText = isFiniteNumber(place.reviewsCount) ? `(${Math.trunc(place.reviewsCount)})` : "";
           return `
     <article class="place-card" data-place-id="${escapeHtml(place.id)}" tabindex="0" aria-label="Xem chi tiết ${escapeHtml(place.name)}">
-      <div class="${photo.className}" style="${photo.style}">
+      <div class="${photo.className}">
+        <img class="place-photo-img" src="${escapeHtml(photo.src)}" alt="${escapeHtml(place.name)}" loading="lazy" decoding="async" onerror="this.onerror=null;this.src='${photo.fallbackSvg}'" />
         <span class="photo-category">${escapeHtml(place.category)}</span>
-        <button class="favorite-button ${isFav ? "favorited" : ""}" type="button" data-favorite="${escapeHtml(place.id)}" aria-label="${isFav ? "Bỏ lưu" : "Lưu"} ${escapeHtml(place.name)}">${svgIcon("ico-heart")}</button>
-        ${photo.isPlaceholder ? `<span class="photo-illustrative-badge">Ảnh minh họa</span>` : ""}
+        <button class="favorite-button ${isFav ? "favorited" : ""}" type="button" data-favorite="${escapeHtml(place.id)}" aria-label="${isFav ? "Bỏ lưu" : "Lưu"} ${escapeHtml(place.name)}" title="${isFav ? "Bỏ lưu" : "Lưu"}">${svgIcon("ico-heart")}</button>
+        ${photo.isPlaceholder ? `<span class="photo-illustrative-badge" title="Ảnh minh họa món ăn tương ứng">Minh họa</span>` : ""}
         <span class="distance-badge">${svgIcon("ico-pin")} ${escapeHtml(formatDistance(place.distance))}</span>
       </div>
       <div class="place-info">
@@ -1194,16 +1286,18 @@
           <h3 class="place-title">${escapeHtml(place.name)}</h3>
           <span class="rating ${isFiniteNumber(place.rating) ? "" : "is-unknown"}">${svgIcon("ico-star")}${escapeHtml(formatRating(place.rating))}</span>
         </div>
-        ${isSeed ? `<div class="place-badges"><span class="seed-badge">Dữ liệu minh họa</span></div>` : ""}
-        <div class="place-meta">
-          <span class="${openStatus.className}">● ${escapeHtml(openStatus.label)}</span>
-          <span>${escapeHtml(formatReviews(place.reviewsCount))}</span>
+        <div class="place-meta-bar">
+          <span class="place-meta-left">
+            <span class="status-dot-inline ${openStatus.className}" title="${escapeHtml(openStatus.label)}" aria-label="${escapeHtml(openStatus.label)}"></span>
+            ${reviewsText ? `<span>${escapeHtml(reviewsText)}</span>` : ""}
+            ${isSeed ? `<span class="seed-badge" title="Dữ liệu minh họa">Dữ liệu minh họa</span>` : ""}
+          </span>
+          <b class="place-price-value">${escapeHtml(formatPrice(place.price))}</b>
         </div>
-        <div class="place-price"><span>Ước tính / người</span><b>${escapeHtml(formatPrice(place.price))}</b></div>
-        <div class="place-tags">${(place.tags || []).map((tag) => `<span class="food-tag">${escapeHtml(tag)}</span>`).join("")}</div>
+        <div class="place-tags">${(place.tags || []).slice(0, 3).map((tag) => `<span class="food-tag">${escapeHtml(tag)}</span>`).join("")}</div>
         <div class="card-actions">
-          <button class="add-button ${isAdded ? "added" : ""}" type="button" data-add="${escapeHtml(place.id)}">${isAdded ? "✓ Đã thêm vào kèo" : "+ Thêm vào dự toán"}</button>
-          <button class="detail-button" type="button" data-detail="${escapeHtml(place.id)}" aria-label="Xem chi tiết ${escapeHtml(place.name)}">${svgIcon("ico-arrow-up-right")}</button>
+          <button class="add-button ${isAdded ? "added" : ""}" type="button" data-add="${escapeHtml(place.id)}" aria-label="${isAdded ? "Bỏ khỏi dự toán" : "Thêm vào dự toán"}">${isAdded ? `${svgIcon("ico-check")}<span>Đã chọn</span>` : `${svgIcon("ico-plus")}<span>Dự toán</span>`}</button>
+          <button class="detail-button" type="button" data-detail="${escapeHtml(place.id)}" aria-label="Xem chi tiết ${escapeHtml(place.name)}" title="Chi tiết">${svgIcon("ico-arrow-up-right")}</button>
         </div>
       </div>
     </article>`;
@@ -1213,7 +1307,7 @@
 
     function renderPlaceSkeletons() {
       grid.setAttribute("aria-busy", "true");
-      doc.querySelector("#result-count").textContent = "Đang tìm quán quanh trường…";
+      doc.querySelector("#result-count").textContent = "…";
       doc.querySelector("#empty-state").hidden = true;
       doc.querySelector("#load-more").hidden = true;
       grid.innerHTML = Array.from(
@@ -1238,16 +1332,16 @@
 
       planner.classList.toggle("planner-budget-over", overBudget);
       doc.querySelector("#header-count").textContent = chosen.length;
-      doc.querySelector("#selected-count").textContent = `${chosen.length} quán`;
+      doc.querySelector("#selected-count").textContent = `${chosen.length}`;
       doc.querySelector("#people-count").textContent = plan.people;
       doc.querySelector("#budget-value").textContent = money(plan.target);
       doc.querySelector("#budget-slider").value = plan.target;
       doc.querySelector("#meal-cost").textContent = money(meal);
       doc.querySelector("#meal-note").textContent = chosen.length
         ? unknownPriceCount > 0
-          ? `${chosen.length} địa điểm · ${plan.people} người (${unknownPriceCount} quán chưa có giá)`
-          : `${chosen.length} địa điểm · ${plan.people} người`
-        : "Chưa chọn địa điểm";
+          ? `(${chosen.length} · ${unknownPriceCount} chưa có giá)`
+          : `(${chosen.length})`
+        : "";
       doc.querySelector("#travel-cost").textContent = money(travel);
       doc.querySelector("#total-cost").textContent = money(total);
       doc.querySelector("#per-person").innerHTML = `${money(perPerson)} <span>/ người</span>`;
@@ -1264,13 +1358,13 @@
       budgetPanel.classList.toggle("over", overBudget);
 
       if (!chosen.length) {
-        budgetStatus.textContent = "Thêm địa điểm để bắt đầu tính nhé!";
+        budgetStatus.textContent = "Chọn quán để tính chi phí";
         statusBox.className = "budget-status";
       } else if (!overBudget) {
-        budgetStatus.textContent = `Mỗi bạn còn ${money(plan.target - perPerson)} trong ngân sách`;
+        budgetStatus.textContent = `Còn ${money(plan.target - perPerson)} / người`;
         statusBox.className = "budget-status within";
       } else {
-        budgetStatus.textContent = `Mỗi bạn vượt ${money(perPerson - plan.target)} — cân nhắc đổi kèo`;
+        budgetStatus.textContent = `Vượt ${money(perPerson - plan.target)} / người`;
         statusBox.className = "budget-status over";
       }
 
@@ -1280,20 +1374,22 @@
               const photo = renderPhotoBlock(place, "planned-thumb");
               const unitPrice = parseNullableNumber(place.estimatedPricePerPerson ?? place.price);
               const priceLine = unitPrice === null
-                ? "Giá chưa cập nhật"
-                : `${money(unitPrice)} × ${plan.people} người`;
+                ? "Chưa có giá"
+                : `${money(unitPrice)} × ${plan.people}`;
               return `
     <div class="planned-item">
-      <div class="${photo.className}" style="${photo.style}" title="${photo.isPlaceholder ? "Ảnh minh họa" : escapeHtml(place.name)}"></div>
+      <div class="${photo.className}">
+        <img src="${escapeHtml(photo.src)}" alt="${escapeHtml(place.name)}" loading="lazy" decoding="async" onerror="this.onerror=null;this.src='${photo.fallbackSvg}'" />
+      </div>
       <div class="planned-detail"><b>${escapeHtml(place.name)}</b><small>${escapeHtml(priceLine)}</small></div>
       <button class="remove-item" data-remove="${escapeHtml(place.id)}" type="button" aria-label="Xóa ${escapeHtml(place.name)} khỏi dự toán">×</button>
     </div>`;
             })
             .join("")
-        : `<div class="empty-plan"><span class="empty-plan-icon" aria-hidden="true">${svgIcon("ico-pin")}</span>Chưa có địa điểm nào.<br/>Chọn quán bạn thích để lập dự toán.</div>`;
+        : `<div class="empty-plan"><span class="empty-plan-icon" aria-hidden="true">${svgIcon("ico-pin")}</span>Chưa chọn địa điểm</div>`;
 
       doc.querySelector("#clear-plan").disabled = chosen.length === 0;
-      doc.querySelector("#clear-plan").style.opacity = chosen.length ? "1" : ".5";
+      doc.querySelector("#clear-plan").style.opacity = chosen.length ? "1" : ".45";
       doc.querySelector("#browse-places").style.display = chosen.length ? "none" : "inline-flex";
       renderSyncBanner();
     }
@@ -1571,7 +1667,7 @@
         }
       } finally {
         button.disabled = false;
-        button.innerHTML = `${svgIcon("ico-layers")}<span>Gợi ý combo vừa ví</span>`;
+        button.innerHTML = `${svgIcon("ico-layers")}<span>Gợi ý combo</span>`;
       }
     }
 
@@ -1688,7 +1784,8 @@
         : `<p class="modal-empty-menu">Chi phí tham khảo: <b>${escapeHtml(formatPrice(place.price))}</b> · Thực đơn chi tiết chưa cập nhật.</p>`;
 
       doc.querySelector("#modal-content").innerHTML = `
-        <div class="${photo.className}" style="${photo.style}">
+        <div class="${photo.className}">
+          <img src="${escapeHtml(photo.src)}" alt="${escapeHtml(place.name)}" decoding="async" onerror="this.onerror=null;this.src='${photo.fallbackSvg}'" />
           ${photo.isPlaceholder ? `<span class="photo-illustrative-badge">Ảnh minh họa</span>` : ""}
         </div>
         <div class="modal-body">
@@ -1840,6 +1937,11 @@
       if (event.key === "Escape" && !doc.querySelector("#modal-backdrop").hidden) closeDetails();
       if (event.key === "Escape" && !doc.querySelector("#auth-backdrop").hidden) {
         doc.querySelector("#auth-backdrop").hidden = true;
+        doc.body.style.overflow = "";
+      }
+      const settingsBackdrop = doc.querySelector("#settings-backdrop");
+      if (event.key === "Escape" && settingsBackdrop && !settingsBackdrop.hidden) {
+        settingsBackdrop.hidden = true;
         doc.body.style.overflow = "";
       }
     });
@@ -2162,7 +2264,203 @@
       fetchPlacesForCampus();
     });
 
+    // --- Theme & Settings Controller (Modern Web Guidance) ---
+    const THEME_STORAGE_KEY = "color-scheme";
+    const PREFS_STORAGE_KEY = "unigo_prefs_v1";
+    const DEFAULT_PREFS = {
+      font: "default",
+      scale: "md",
+      density: "comfortable",
+      showTags: true,
+      reduceMotion: false,
+    };
+
+    const colorSchemeQuery = typeof root.matchMedia === "function"
+      ? root.matchMedia("(prefers-color-scheme: dark)")
+      : { matches: false, addEventListener: null };
+
+    function getStoredTheme() {
+      try {
+        const val = root.localStorage?.getItem(THEME_STORAGE_KEY);
+        return val === "light" || val === "dark" ? val : null;
+      } catch {
+        return null;
+      }
+    }
+
+    function resolveCurrentTheme() {
+      const stored = getStoredTheme();
+      if (stored) return stored;
+      return colorSchemeQuery.matches ? "dark" : "light";
+    }
+
+    function applyTheme(storedValue) {
+      const meta = doc.querySelector('meta[name="color-scheme"]');
+      const htmlEl = doc.documentElement;
+      if (storedValue === "light" || storedValue === "dark") {
+        if (meta) meta.content = storedValue;
+        htmlEl.dataset.theme = storedValue;
+      } else {
+        if (meta) meta.content = "light dark";
+        delete htmlEl.dataset.theme;
+      }
+      const resolved = resolveCurrentTheme();
+      const toggleBtn = doc.querySelector("#theme-toggle");
+      if (toggleBtn) {
+        const nextLabel = resolved === "dark" ? "Chuyển sang giao diện sáng" : "Chuyển sang giao diện tối";
+        toggleBtn.setAttribute("aria-label", nextLabel);
+        toggleBtn.title = nextLabel;
+      }
+      const modeValue = storedValue || "system";
+      doc.querySelectorAll("#setting-theme button").forEach((btn) => {
+        btn.classList.toggle("active", btn.dataset.themeValue === modeValue);
+        btn.setAttribute("aria-pressed", String(btn.dataset.themeValue === modeValue));
+      });
+    }
+
+    function setThemePreference(mode) {
+      try {
+        if (mode === "light" || mode === "dark") {
+          root.localStorage?.setItem(THEME_STORAGE_KEY, mode);
+        } else {
+          root.localStorage?.removeItem(THEME_STORAGE_KEY);
+        }
+      } catch {
+        // Ignore storage errors while still applying theme in memory.
+      }
+      applyTheme(mode === "light" || mode === "dark" ? mode : null);
+    }
+
+    function loadPrefs() {
+      try {
+        const parsed = JSON.parse(root.localStorage?.getItem(PREFS_STORAGE_KEY) || "null");
+        if (parsed && typeof parsed === "object") {
+          return { ...DEFAULT_PREFS, ...parsed };
+        }
+      } catch {
+        // Ignore malformed preferences.
+      }
+      return { ...DEFAULT_PREFS };
+    }
+
+    function applyPrefs(prefs) {
+      const htmlEl = doc.documentElement;
+      if (prefs.font && prefs.font !== "default") htmlEl.dataset.font = prefs.font;
+      else delete htmlEl.dataset.font;
+      if (prefs.scale && prefs.scale !== "md") htmlEl.dataset.scale = prefs.scale;
+      else delete htmlEl.dataset.scale;
+      if (prefs.density && prefs.density !== "comfortable") htmlEl.dataset.density = prefs.density;
+      else delete htmlEl.dataset.density;
+      if (prefs.showTags === false) htmlEl.dataset.hideTags = "true";
+      else delete htmlEl.dataset.hideTags;
+      if (prefs.reduceMotion) htmlEl.dataset.reduceMotion = "true";
+      else delete htmlEl.dataset.reduceMotion;
+
+      doc.querySelectorAll("#setting-font-grid button").forEach((btn) => {
+        btn.classList.toggle("active", btn.dataset.fontValue === (prefs.font || "default"));
+        btn.setAttribute("aria-pressed", String(btn.dataset.fontValue === (prefs.font || "default")));
+      });
+      doc.querySelectorAll("#setting-scale button").forEach((btn) => {
+        btn.classList.toggle("active", btn.dataset.scaleValue === (prefs.scale || "md"));
+        btn.setAttribute("aria-pressed", String(btn.dataset.scaleValue === (prefs.scale || "md")));
+      });
+      doc.querySelectorAll("#setting-density button").forEach((btn) => {
+        btn.classList.toggle("active", btn.dataset.densityValue === (prefs.density || "comfortable"));
+        btn.setAttribute("aria-pressed", String(btn.dataset.densityValue === (prefs.density || "comfortable")));
+      });
+      const showTagsInput = doc.querySelector("#setting-show-tags");
+      if (showTagsInput) showTagsInput.checked = prefs.showTags !== false;
+      const reduceMotionInput = doc.querySelector("#setting-reduce-motion");
+      if (reduceMotionInput) reduceMotionInput.checked = Boolean(prefs.reduceMotion);
+    }
+
+    let userPrefs = loadPrefs();
+    function saveAndApplyPrefs(patch) {
+      userPrefs = { ...userPrefs, ...patch };
+      try {
+        root.localStorage?.setItem(PREFS_STORAGE_KEY, JSON.stringify(userPrefs));
+      } catch {
+        // Ignore storage write errors.
+      }
+      applyPrefs(userPrefs);
+    }
+
+    const themeToggleBtn = doc.querySelector("#theme-toggle");
+    if (themeToggleBtn) {
+      themeToggleBtn.addEventListener("click", () => {
+        const currentResolved = resolveCurrentTheme();
+        const target = currentResolved === "dark" ? "light" : "dark";
+        const systemScheme = colorSchemeQuery.matches ? "dark" : "light";
+        setThemePreference(target === systemScheme ? "system" : target);
+      });
+    }
+
+    if (typeof colorSchemeQuery.addEventListener === "function") {
+      colorSchemeQuery.addEventListener("change", () => applyTheme(getStoredTheme()));
+    }
+    if (typeof root.addEventListener === "function") {
+      root.addEventListener("storage", (event) => {
+        if (event.key === THEME_STORAGE_KEY) applyTheme(getStoredTheme());
+        if (event.key === PREFS_STORAGE_KEY) {
+          userPrefs = loadPrefs();
+          applyPrefs(userPrefs);
+        }
+      });
+    }
+
+    const settingsBtn = doc.querySelector("#settings-button");
+    const settingsBackdrop = doc.querySelector("#settings-backdrop");
+    const settingsClose = doc.querySelector("#settings-close");
+    if (settingsBtn && settingsBackdrop) {
+      settingsBtn.addEventListener("click", () => {
+        applyTheme(getStoredTheme());
+        applyPrefs(userPrefs);
+        settingsBackdrop.hidden = false;
+        doc.body.style.overflow = "hidden";
+        settingsClose?.focus();
+      });
+      settingsClose?.addEventListener("click", () => {
+        settingsBackdrop.hidden = true;
+        doc.body.style.overflow = "";
+      });
+      settingsBackdrop.addEventListener("click", (event) => {
+        if (event.target === settingsBackdrop) {
+          settingsBackdrop.hidden = true;
+          doc.body.style.overflow = "";
+        }
+      });
+      doc.querySelector("#setting-theme")?.addEventListener("click", (event) => {
+        const btn = event.target.closest("button[data-theme-value]");
+        if (btn) setThemePreference(btn.dataset.themeValue);
+      });
+      doc.querySelector("#setting-font-grid")?.addEventListener("click", (event) => {
+        const btn = event.target.closest("button[data-font-value]");
+        if (btn) saveAndApplyPrefs({ font: btn.dataset.fontValue });
+      });
+      doc.querySelector("#setting-scale")?.addEventListener("click", (event) => {
+        const btn = event.target.closest("button[data-scale-value]");
+        if (btn) saveAndApplyPrefs({ scale: btn.dataset.scaleValue });
+      });
+      doc.querySelector("#setting-density")?.addEventListener("click", (event) => {
+        const btn = event.target.closest("button[data-density-value]");
+        if (btn) saveAndApplyPrefs({ density: btn.dataset.densityValue });
+      });
+      doc.querySelector("#setting-show-tags")?.addEventListener("change", (event) => {
+        saveAndApplyPrefs({ showTags: Boolean(event.target.checked) });
+      });
+      doc.querySelector("#setting-reduce-motion")?.addEventListener("change", (event) => {
+        saveAndApplyPrefs({ reduceMotion: Boolean(event.target.checked) });
+      });
+      doc.querySelector("#settings-reset")?.addEventListener("click", () => {
+        setThemePreference("system");
+        saveAndApplyPrefs({ ...DEFAULT_PREFS });
+        showToast("Đã khôi phục cài đặt mặc định");
+      });
+    }
+
     // --- Bootstrap ---
+    applyTheme(getStoredTheme());
+    applyPrefs(userPrefs);
     loadGuestData();
     doc.querySelector("#auth-form").elements.displayName.required = false;
     updateAccountUI(null);
