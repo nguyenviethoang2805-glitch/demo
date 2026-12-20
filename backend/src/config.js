@@ -92,6 +92,8 @@ export function buildConfig(env = process.env) {
     cookieSecure,
     corsOrigins: parseCorsOrigins(env, nodeEnv, port),
     dbSsl: env.DB_SSL === "true",
+    googlePlacesEnabled: env.GOOGLE_PLACES_ENABLED?.trim() === "true",
+    googlePlacesApiKey: env.GOOGLE_PLACES_API_KEY?.trim() || "",
   };
 }
 

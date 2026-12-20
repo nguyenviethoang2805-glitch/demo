@@ -16,7 +16,8 @@ export function redactSensitiveText(value) {
     .replace(/postgres(?:ql)?:\/\/[^\s"'`]+/gi, "postgresql://[REDACTED]")
     .replace(/Bearer\s+[A-Za-z0-9._-]+/gi, "Bearer [REDACTED]")
     .replace(/eyJ[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+/g, "[REDACTED_JWT]")
-    .replace(/(unigo_token|password|jwt_secret|database_url|authorization|cookie)\s*[:=]\s*[^\s;,&"']+/gi, "$1=[REDACTED]")
+    .replace(/\bAIza[0-9A-Za-z_-]{20,}\b/g, "[REDACTED_GOOGLE_KEY]")
+    .replace(/(unigo_token|password|jwt_secret|database_url|authorization|cookie|x-goog-api-key|google_places_api_key)\s*[:=]\s*[^\s;,&"']+/gi, "$1=[REDACTED]")
     .slice(0, 300);
 }
 

@@ -592,7 +592,12 @@ test("P0.03 / P1.06 / P1.09 index.html script order, UTT label, slug options, an
   }
 
   // Real dish-aware illustrative photos return valid HTTPS Unsplash URLs
-  const { resolveIllustrativePhoto } = globalThis.UNIGO_APP_INTERNALS;
+  const {
+    resolveIllustrativePhoto,
+    filterGooglePlacesResults,
+    validateGoogleMapsUriClient,
+    formatGoogleOpenNow,
+  } = globalThis.UNIGO_APP_INTERNALS;
   const phoPhoto = resolveIllustrativePhoto({ name: "Phở Bò Góc Tạ Quang Bửu", category: "Ăn uống", tags: ["phở bò"] });
   const cafePhoto = resolveIllustrativePhoto({ name: "Chạm Coffee & Chill", category: "Cà phê", tags: ["cà phê muối"] });
   const cinemaPhoto = resolveIllustrativePhoto({ name: "Rạp Beta Cineplex", category: "Giải trí", tags: ["xem phim"] });
@@ -601,4 +606,31 @@ test("P0.03 / P1.06 / P1.09 index.html script order, UTT label, slug options, an
   assert.match(cinemaPhoto, /^https:\/\/images\.unsplash\.com\/photo-/);
   assert.notEqual(phoPhoto, cafePhoto);
   assert.notEqual(cafePhoto, cinemaPhoto);
+
+  // Google Places dedicated UI & isolation checks (no direct browser key or places.googleapis.com call)
+  assert.ok(html.includes('id="google-places-open"'));
+  assert.ok(html.includes('id="google-places-backdrop"'));
+  assert.ok(html.includes("Theo Google Maps"));
+  assert.ok(html.includes("https://maps.google.com/help/terms_maps/"));
+  assert.ok(html.includes("https://policies.google.com/privacy"));
+  assert.doesNotMatch(html, /places\.googleapis\.com|maps\.googleapis\.com|AIza[0-9A-Za-z_-]{20,}/);
+  assert.doesNotMatch(appSource, /places\.googleapis\.com|maps\.googleapis\.com|AIza[0-9A-Za-z_-]{20,}/);
+  assert.doesNotMatch(clientSource, /places\.googleapis\.com|maps\.googleapis\.com|AIza[0-9A-Za-z_-]{20,}/);
+
+  // Operational + openNow filtering rules
+  const filteredAll = filterGooglePlacesResults([
+    { googlePlaceId: "1", name: "Open", businessStatus: "OPERATIONAL", openNow: true },
+    { googlePlaceId: "2", name: "ClosedNow", businessStatus: "OPERATIONAL", openNow: false },
+    { googlePlaceId: "3", name: "UnknownHours", businessStatus: "OPERATIONAL", openNow: null },
+    { googlePlaceId: "4", name: "TempClosed", businessStatus: "CLOSED_TEMPORARILY", openNow: false },
+  ]);
+  assert.deepEqual(filteredAll.map((x) => x.googlePlaceId), ["1", "2", "3"]);
+  const filteredOpenOnly = filterGooglePlacesResults(filteredAll, { openOnly: true });
+  assert.deepEqual(filteredOpenOnly.map((x) => x.googlePlaceId), ["1"]);
+  assert.equal(formatGoogleOpenNow(true).label, "Đang mở");
+  assert.equal(formatGoogleOpenNow(false).label, "Đang đóng cửa");
+  assert.equal(formatGoogleOpenNow(null).label, "Chưa rõ giờ mở");
+  assert.equal(validateGoogleMapsUriClient("https://maps.google.com/?cid=10"), "https://maps.google.com/?cid=10");
+  assert.equal(validateGoogleMapsUriClient("http://maps.google.com/?cid=10"), null);
+  assert.equal(validateGoogleMapsUriClient("https://example.com/maps"), null);
 });

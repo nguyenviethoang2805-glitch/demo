@@ -94,6 +94,24 @@ The authenticated endpoints accept the `unigo_token` cookie or an
 | GET | `/api/combo?campusId=1&people=3&budgetPerPerson=150000` | Public | Suggest affordable place combos |
 | GET | `/api/health` | Public | Liveness check |
 | GET | `/api/ready` | Public | Readiness check (DB connectivity & required schema) |
+| POST | `/api/google-places/nearby` | Authenticated | On-demand Google Places API (New) Nearby Search around a campus (demo feature, disabled by default) |
+
+## Google Places Demo Mode (Optional)
+
+UniGo supports an optional, user-initiated **Google Places API (New) Nearby Search** demo view (`POST /api/google-places/nearby`). It is **disabled by default** and never blocks startup, `db:init`, `/api/health`, `/api/ready`, or internal `/api/places`.
+
+1. Keep `.env` untracked (`git check-ignore .env` must match `.env`).
+2. Configure two server-only environment variables (never expose the key to frontend HTML/JS, Render Static Sites, or Supabase):
+   - `GOOGLE_PLACES_ENABLED=true` (defaults to `false` in `.env.example` and code)
+   - `GOOGLE_PLACES_API_KEY=<your-demo-key>` (no `Bearer ` prefix)
+3. Built-in demo guardrails:
+   - Requires an authenticated UniGo session (`401` if signed out).
+   - Accepts only validated DB campus slugs with valid coordinates, mapped categories (`food`, `cafe`, `snack`), and integer `radiusM` between `300` and `3000` (default `1500`).
+   - Enforces a 5-second upstream timeout, in-flight deduplication, 5 requests/minute/account, and 80 requests/day/process (Google Demo Key itself has a 100 req/day limit).
+   - Upstream Google `401`/`403` maps to `503` (`GOOGLE_PLACES_AUTH_FAILED`) so the user's UniGo session is never logged out.
+   - Responses include `Cache-Control: private, no-store` and stay strictly in memory (never written to `localStorage`, IndexedDB, Leaflet, planner, favorites, or PostgreSQL).
+4. Rollback: set `GOOGLE_PLACES_ENABLED=false` in Render Environment and choose **Save and deploy**.
+5. Compliance note before public demo sharing: review Google Maps Platform attribution requirements and ensure public UniGo Terms of Use and Privacy Policy links are hosted and linked.
 
 Place list query parameters:
 
